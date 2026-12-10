@@ -1,0 +1,11 @@
+{
+  "name": "buggy-sample-node",
+  "version": "1.0.0",
+  "private": true,
+  "description": "qa-pipeline fixture: Next.js-style JS utilities with seeded bugs",
+  "type": "module",
+  "scripts": {},
+  "dependencies": {
+    "react": "^19.0.0"
+  }
+}

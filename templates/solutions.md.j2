@@ -1,0 +1,33 @@
+# Possible Solutions — run {{ run_id }}
+
+**Gate G4.** For each bug, tick exactly one option (`### [x] ...`). The first
+option is pre-ticked as the recommendation. You may edit an option's Risk, Files,
+Approach or Tradeoffs, or add your own option with a heading like
+`### [x] CUSTOM`. Untick every option under a bug to park it as `needs-human`.
+
+- Accept as shown: `qap review {{ run_id }} G4 --approve` (override with `--choice BUG-001=BUG-001-S2`)
+- After editing this file: `qap review {{ run_id }} G4 --edit`
+- Reject (bugs become `wontfix`): `qap review {{ run_id }} G4 --reject --reason "..."`
+
+{% for b in bugs %}
+## {{ b.id }}: {{ b.title }}
+Severity: {{ b.severity }} · Reproduction: `{{ b.evidence.test_command }}`
+{% if b.id in failures %}
+
+> Stage 9 could not propose options: {{ failures[b.id] }}
+> Add a `### [x] CUSTOM` option to proceed, or leave it to park the bug as needs-human.
+{% endif %}
+
+{% for o in options if o.bug_id == b.id %}
+### [{{ "x" if loop.first else " " }}] {{ o.id }}
+- Risk: {{ o.risk }}
+- Files: {{ o.files_touched|join(", ") }}
+
+#### Approach
+{{ o.approach }}
+
+#### Tradeoffs
+{{ o.tradeoffs }}
+
+{% endfor %}
+{% endfor %}

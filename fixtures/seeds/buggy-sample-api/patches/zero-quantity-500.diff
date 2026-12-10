@@ -1,0 +1,13 @@
+diff --git a/app/server.py b/app/server.py
+index 813fd79..dd099cd 100644
+--- a/app/server.py
++++ b/app/server.py
+@@ -25,6 +25,8 @@ ITEMS: dict[int, dict] = {i: {"id": i, "name": f"item-{i}", "quantity": i * 3} f
+ def restock_in_days(quantity: int) -> int | None:
+     """Days until restock is needed, assuming one unit sold per day per 30-day window.
+     Items with zero stock need restocking now (0)."""
++    if quantity == 0:
++        return 0
+     return RESTOCK_WINDOW_DAYS // quantity
+ 
+ 

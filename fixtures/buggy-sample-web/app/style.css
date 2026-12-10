@@ -1,0 +1,4 @@
+body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; }
+#error { color: #b00020; }
+li.done span { text-decoration: line-through; color: #777; }
+nav button[aria-pressed="true"] { font-weight: bold; }

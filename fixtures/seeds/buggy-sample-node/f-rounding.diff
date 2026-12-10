@@ -1,0 +1,12 @@
+diff --git a/utils/weather.js b/utils/weather.js
+--- a/utils/weather.js
++++ b/utils/weather.js
+@@ -3,7 +3,7 @@
+  * celsiusToFahrenheit(100) === 212, celsiusToFahrenheit(-40) === -40
+  */
+ export function celsiusToFahrenheit(c) {
+-  return Math.round((c * 9) / 5 + 32);
++  return Math.round(((c * 9) / 5 + 32) * 10) / 10;
+ }
+ 
+ /**

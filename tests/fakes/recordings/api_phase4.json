@@ -1,0 +1,11 @@
+{
+  "generate_test": [
+    {
+      "match": "H-001",
+      "response": {
+        "filename": "test_items_first_page.py",
+        "content": "import os\n\nimport httpx\n\nBASE_URL = os.environ[\"QAP_BASE_URL\"].rstrip(\"/\")\nHEADERS = {\"Authorization\": os.environ[\"QAP_API_AUTH\"]} if os.environ.get(\"QAP_API_AUTH\") else {}\n\n\ndef test_first_page_contains_the_first_items():\n    r = httpx.get(f\"{BASE_URL}/items\", params={\"page\": 1, \"per_page\": 5}, headers=HEADERS, timeout=10)\n    assert r.status_code == 200\n    assert [item[\"id\"] for item in r.json()[\"items\"]] == [1, 2, 3, 4, 5]\n"
+      }
+    }
+  ]
+}

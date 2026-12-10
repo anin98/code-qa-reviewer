@@ -1,0 +1,13 @@
+# Feature List — {{ project }} (run {{ run_id }})
+
+**Gate G1.** Check that the features are correct and complete. Set `in_scope: false` for out-of-scope features.
+
+{% for f in features %}
+## {{ f.id }}: {{ f.name }}
+- Target: {{ f.target_type }} · In scope: {{ f.in_scope }}
+- Entry points: {{ f.entry_points|join(", ") }}
+- Source: {{ f.source_refs|join(", ") }}
+
+{{ f.description }}
+
+{% endfor %}

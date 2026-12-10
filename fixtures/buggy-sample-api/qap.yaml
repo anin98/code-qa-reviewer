@@ -1,0 +1,16 @@
+# qap config for the API fixture. e2e tests write their own copy with a local forge.
+project: buggy-sample-api
+repo_path: .
+plugins: [api]
+suite_command: python -m pytest -q -p no:cacheprovider
+executor: claude_code
+api:
+  base_url: http://127.0.0.1:8080
+  openapi: openapi.json
+  start_command: python app/server.py --port 8080
+  ready_path: /health
+forge:
+  type: local
+  remote: ../../.qap/remotes/buggy-sample-api.git
+sandbox:
+  network: false

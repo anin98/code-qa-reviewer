@@ -1,0 +1,14 @@
+# qap config for the web fixture. Tests run inside the qap-sandbox-web image; the app is
+# started inside the same container, so no network is needed.
+project: buggy-sample-web
+repo_path: .
+plugins: [web]
+web:
+  base_url: http://127.0.0.1:8000
+  start_command: python3 -m http.server 8000 --bind 127.0.0.1 --directory app
+  ready_path: /index.html
+  seed_test: tests/e2e/seed.spec.js
+executor: claude_code
+forge:
+  type: local
+  remote: ../../.qap/remotes/buggy-sample-web.git

@@ -1,0 +1,16 @@
+# Ground truth for fixtures/buggy-sample-job. Used by tests; never shown to the pipeline.
+bugs:
+  - id: month-boundary
+    file: jobs/daily_sales.py
+    function: previous_day
+    summary: date(d.year, d.month, d.day - 1) raises ValueError on the 1st of a month
+    found_by: LLM task unit test; run-in-sandbox check (fixture date 2026-03-01)
+    patch: patches/month-boundary.diff
+    reference_test: test_previous_day_month_boundary.py
+  - id: first-row-dropped
+    file: jobs/daily_sales.py
+    function: _parse_rows
+    summary: header is skipped twice (read_sales and _parse_rows), so the first data row is lost
+    found_by: run-in-sandbox check (expected output totals)
+    patch: patches/first-row-dropped.diff
+    reference_test: test_read_sales_keeps_first_row.py

@@ -1,0 +1,26 @@
+{
+  "solutions": [
+    {
+      "match": "split_amount",
+      "responses": [
+        "Sure! Here are some ideas: fix the remainder.",
+        {
+          "options": [
+            {
+              "approach": "In `split_amount`, use `divmod(cents, parts)` and give the first `remainder` installments one extra cent, so the parts always sum to `cents` and differ by at most one.",
+              "files_touched": ["src/minishop/money.py"],
+              "risk": "low",
+              "tradeoffs": "Smallest change; matches the documented example [34, 33, 33]."
+            },
+            {
+              "approach": "Compute the installments, then add the leftover `cents - sum(parts)` to the last installment.",
+              "files_touched": ["src/minishop/money.py"],
+              "risk": "low",
+              "tradeoffs": "Also preserves the total, but puts the remainder on the last installment, contradicting the docstring ([33, 33, 34])."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

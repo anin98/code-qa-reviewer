@@ -1,0 +1,14 @@
+# qap config for the job fixture. e2e tests write their own copy with a local forge.
+project: buggy-sample-job
+repo_path: .
+plugins: [job]
+suite_command: python -m pytest -q -p no:cacheprovider
+executor: claude_code
+job:
+  fixtures:
+    daily_sales: qap_fixtures/daily_sales
+forge:
+  type: local
+  remote: ../../.qap/remotes/buggy-sample-job.git
+sandbox:
+  network: false

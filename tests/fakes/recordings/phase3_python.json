@@ -1,0 +1,213 @@
+{
+ "features": [
+  {
+   "match": "Reviewer notes",
+   "response": {
+    "features": [
+     {
+      "name": "Money helpers",
+      "description": "Format cents and split totals into installments",
+      "entry_points": [
+       "minishop.money.format_cents",
+       "minishop.money.split_amount"
+      ],
+      "source_refs": [
+       "src/minishop/money.py:4",
+       "src/minishop/money.py:11"
+      ],
+      "target_type": "python"
+     },
+     {
+      "name": "Pagination",
+      "description": "Page through result lists",
+      "entry_points": [
+       "minishop.pagination.paginate",
+       "minishop.pagination.page_count"
+      ],
+      "source_refs": [
+       "src/minishop/pagination.py:8"
+      ],
+      "target_type": "python"
+     },
+     {
+      "name": "Slugs",
+      "description": "Turn titles into URL slugs",
+      "entry_points": [
+       "minishop.text.slugify"
+      ],
+      "source_refs": [
+       "src/minishop/text.py:6"
+      ],
+      "target_type": "python"
+     }
+    ]
+   }
+  },
+  {
+   "response": {
+    "features": [
+     {
+      "name": "Money helpers",
+      "description": "Format cents and split totals into installments",
+      "entry_points": [
+       "minishop.money.format_cents",
+       "minishop.money.split_amount"
+      ],
+      "source_refs": [
+       "src/minishop/money.py:4",
+       "src/minishop/money.py:11"
+      ],
+      "target_type": "python"
+     },
+     {
+      "name": "Pagination",
+      "description": "Page through result lists",
+      "entry_points": [
+       "minishop.pagination.paginate",
+       "minishop.pagination.page_count"
+      ],
+      "source_refs": [
+       "src/minishop/pagination.py:8"
+      ],
+      "target_type": "python"
+     }
+    ]
+   }
+  }
+ ],
+ "hypotheses": [
+  {
+   "match": "Feature F-001:",
+   "response": {
+    "hypotheses": [
+     {
+      "title": "split_amount loses the remainder",
+      "rationale": "Returns [cents // parts] * parts; docstring says parts sum to cents",
+      "category": "edge_case",
+      "priority": "P1",
+      "risk": "low",
+      "test_strategy": "sum(split_amount(c, n)) == c for any c, n"
+     },
+     {
+      "title": "format_cents mishandles negatives",
+      "rationale": "Sign handling for negative cents",
+      "category": "edge_case",
+      "priority": "P3",
+      "risk": "low",
+      "test_strategy": "format_cents(-5) == '-$0.05'"
+     }
+    ]
+   }
+  },
+  {
+   "match": "Feature F-002:",
+   "response": {
+    "hypotheses": [
+     {
+      "title": "paginate page 1 skips the first page",
+      "rationale": "start = page*per_page but pages are 1-based",
+      "category": "edge_case",
+      "priority": "P1",
+      "risk": "low",
+      "test_strategy": "paginate(range(30), 1) == first 10"
+     }
+    ]
+   }
+  },
+  {
+   "match": "Feature F-003:",
+   "response": {
+    "hypotheses": [
+     {
+      "title": "slugify keeps repeated hyphens",
+      "rationale": "re.sub(r'\\s', '-') replaces each whitespace char",
+      "category": "edge_case",
+      "priority": "P2",
+      "risk": "medium",
+      "test_strategy": "slugify('a  b') == 'a-b'"
+     },
+     {
+      "title": "slugify keeps punctuation",
+      "rationale": "Docstring says punctuation is dropped",
+      "category": "validation",
+      "priority": "P3",
+      "risk": "low",
+      "test_strategy": "slugify('Hi, there!') == 'hi-there'"
+     }
+    ]
+   }
+  }
+ ],
+ "generate_test": [
+  {
+   "match": "Hypothesis H-001:",
+   "response": {
+    "filename": "test_split_sum.py",
+    "content": "from hypothesis import given, strategies as st\n\nfrom minishop.money import split_amount\n\n\n@given(st.integers(min_value=0, max_value=10**6), st.integers(min_value=1, max_value=50))\ndef test_split_preserves_total(cents, parts):\n    assert sum(split_amount(cents, parts)) == cents\n"
+   }
+  },
+  {
+   "match": "Hypothesis H-002:",
+   "response": {
+    "filename": "test_format_negative.py",
+    "content": "from minishop.money import format_cents\n\n\ndef test_negative():\n    assert format_cents(-5) == '-$0.05'\n"
+   }
+  },
+  {
+   "match": "Hypothesis H-003:",
+   "response": {
+    "filename": "test_first_page.py",
+    "content": "from minishop.pagination import paginate\n\n\ndef test_page_one():\n    assert paginate(list(range(30)), 1) == list(range(10))\n"
+   }
+  },
+  {
+   "match": "Hypothesis H-004:",
+   "response": {
+    "filename": "test_slug_runs.py",
+    "content": "from minishop.text import slugify\n\n\ndef test_runs():\n    assert slugify('a  b') == 'a-b'\n"
+   }
+  },
+  {
+   "match": "Hypothesis H-005:",
+   "response": {
+    "filename": "test_slug_punct.py",
+    "content": "from minishop.text import slugify\n\n\ndef test_punct():\n    assert slugify('Hi, there!') == 'hi-there'\n"
+   }
+  }
+ ],
+ "triage": [
+  {
+   "match": "(left_lane, from H-001@",
+   "response": {
+    "is_real_bug": true,
+    "reason": "violates docstring",
+    "duplicate_of": null,
+    "severity": "high",
+    "title": "split_amount drops the remainder",
+    "root_cause_guess": "src/minishop/money.py split_amount"
+   }
+  },
+  {
+   "match": "(left_lane, from H-003@",
+   "response": {
+    "is_real_bug": true,
+    "reason": "pages are 1-based",
+    "duplicate_of": null,
+    "severity": "high",
+    "title": "paginate skips the first page",
+    "root_cause_guess": "src/minishop/pagination.py paginate"
+   }
+  },
+  {
+   "match": "(left_lane, from H-004@",
+   "response": {
+    "is_real_bug": true,
+    "reason": "runs should collapse",
+    "duplicate_of": null,
+    "severity": "medium",
+    "title": "slugify doesn't collapse whitespace",
+    "root_cause_guess": "src/minishop/text.py slugify"
+   }
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+# Ground truth for fixtures/buggy-sample-api. Used by tests; never shown to the pipeline.
+bugs:
+  - id: zero-quantity-500
+    file: app/server.py
+    function: restock_in_days
+    summary: POST /items with quantity 0 (documented minimum) -> ZeroDivisionError -> 500
+    found_by: schema fuzzing (body_quantity_zero)
+    patch: patches/zero-quantity-500.diff
+  - id: create-returns-200
+    file: app/server.py
+    function: Handler.do_POST
+    summary: POST /items returns 200 but the spec documents 201
+    found_by: schema fuzzing (undocumented status on baseline)
+    patch: patches/create-returns-200.diff
+  - id: pagination-off-by-one
+    file: app/server.py
+    function: paginate
+    summary: page is 1-based but start index uses page*per_page; page 1 skips the first page
+    found_by: LLM-written test from a hypothesis
+    patch: patches/pagination-off-by-one.diff
+    reference_test: test_pagination_first_page.py

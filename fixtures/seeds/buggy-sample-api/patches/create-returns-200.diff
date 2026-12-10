@@ -1,0 +1,13 @@
+diff --git a/app/server.py b/app/server.py
+index 813fd79..aa892a0 100644
+--- a/app/server.py
++++ b/app/server.py
+@@ -95,7 +95,7 @@ class Handler(BaseHTTPRequestHandler):
+             item = create_item(**clean)
+         except Exception as e:  # noqa: BLE001 - surface as 500 like a real framework would
+             return self._send(500, {"error": f"internal error: {type(e).__name__}"})
+-        return self._send(200, item)
++        return self._send(201, item)
+ 
+ 
+ def main() -> None:

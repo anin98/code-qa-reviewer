@@ -1,0 +1,14 @@
+# qap config for the fixture. The e2e test writes its own copy with a local forge.
+project: buggy-sample-python
+repo_path: .
+plugins: [python]
+suite_command: python -m pytest -q -p no:cacheprovider
+bug_sources:
+  - type: file
+    path: reports/*.md
+executor: claude_code
+forge:
+  type: local
+  remote: ../../.qap/remotes/buggy-sample-python.git
+sandbox:
+  network: false

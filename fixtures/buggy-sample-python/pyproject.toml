@@ -1,0 +1,9 @@
+[project]
+name = "minishop"
+version = "0.1.0"
+description = "Tiny shop helpers (QA pipeline fixture with seeded bugs)"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

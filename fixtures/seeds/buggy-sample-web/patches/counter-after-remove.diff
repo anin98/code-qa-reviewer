@@ -1,0 +1,13 @@
+diff --git a/app/app.js b/app/app.js
+index 5b5aaaa..dffc81c 100644
+--- a/app/app.js
++++ b/app/app.js
+@@ -26,6 +26,8 @@ function addTodo(rawTitle) {
+ }
+ 
+ function removeTodo(id) {
++  const todo = state.todos.find((t) => t.id === id);
++  if (todo && !todo.done) state.left -= 1;
+   state.todos = state.todos.filter((t) => t.id !== id);
+ }
+ 

@@ -1,0 +1,20 @@
+# Ground truth for fixtures/buggy-sample-python. Used by e2e tests; never shown to the pipeline.
+bugs:
+  - id: split-remainder
+    file: src/minishop/money.py
+    function: split_amount
+    summary: remainder is dropped, installments don't sum to the total
+  - id: paginate-off-by-one
+    file: src/minishop/pagination.py
+    function: paginate
+    summary: page is 1-based but start index uses page*per_page
+  - id: slug-double-hyphen
+    file: src/minishop/text.py
+    function: slugify
+    summary: each whitespace char becomes a hyphen instead of collapsing runs
+reports:
+  BR-001: {verdict: real, bug: split-remainder}
+  BR-002: {verdict: real, bug: paginate-off-by-one}
+  BR-003: {verdict: real, bug: slug-double-hyphen}
+  BR-004: {verdict: duplicate, duplicate_of: BR-001, bug: split-remainder}
+  BR-005: {verdict: invalid, reason: "lowercasing is documented, intended behaviour"}

@@ -1,0 +1,13 @@
+diff --git a/app/app.js b/app/app.js
+index 5b5aaaa..293cddd 100644
+--- a/app/app.js
++++ b/app/app.js
+@@ -38,7 +38,7 @@ function toggleTodo(id) {
+ 
+ function visibleTodos() {
+   if (state.filter === "active") return state.todos.filter((t) => !t.done);
+-  if (state.filter === "completed") return state.todos.filter((t) => !t.done);
++  if (state.filter === "completed") return state.todos.filter((t) => t.done);
+   return state.todos;
+ }
+ 

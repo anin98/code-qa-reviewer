@@ -1,0 +1,13 @@
+# Possible Bugs / Edge Cases — {{ project }} (run {{ run_id }})
+
+**Gate G2.** Keep the hypotheses worth testing and set their priority; delete the rest.
+
+{% for h in hypotheses %}
+## {{ h.id }}: {{ h.title }}
+- Feature: {{ h.feature_id or "—" }} · Category: {{ h.category }} · Priority: {{ h.priority }} · Risk: {{ h.risk }}
+
+{{ h.rationale }}
+
+**Test strategy:** {{ h.test_strategy }}
+
+{% endfor %}

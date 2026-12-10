@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qap review</title>
+<style>
+  :root { --fg:#1d2433; --muted:#6b7385; --line:#e3e6ec; --bg:#f7f8fa; --card:#fff; --accent:#2f5bea;
+          --ok:#1f8a4c; --warn:#b26a00; --bad:#c2352b; --mono: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+  header { display:flex; gap:20px; align-items:center; padding:12px 24px; background:var(--card); border-bottom:1px solid var(--line); }
+  header b { font-size:15px; }
+  header a { color:var(--muted); text-decoration:none; }
+  header a.active { color:var(--fg); font-weight:600; }
+  main { max-width:1100px; margin:24px auto; padding:0 24px; }
+  h1 { font-size:20px; margin:0 0 16px; } h2 { font-size:16px; margin:24px 0 8px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
+  table { width:100%; border-collapse:collapse; } th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+  a { color:var(--accent); }
+  .badge { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; background:#eef0f4; color:var(--muted); }
+  .badge.waiting { background:#fff3dc; color:var(--warn); } .badge.done, .badge.fixed { background:#e3f4ea; color:var(--ok); }
+  .badge.failed, .badge.needs-human, .badge.wontfix { background:#fbe5e3; color:var(--bad); } .badge.running { background:#e5ecff; color:var(--accent); }
+  button { font:inherit; padding:6px 14px; border-radius:6px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); } button.danger { color:var(--bad); }
+  button:disabled { opacity:.5; cursor:default; }
+  textarea, input[type=text], select { font:inherit; width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; }
+  textarea.editor { font-family:var(--mono); font-size:13px; min-height:420px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; } .grow { flex:1; }
+  .muted { color:var(--muted); } .err { color:var(--bad); white-space:pre-wrap; }
+  .funnel { display:flex; flex-wrap:wrap; gap:6px; } .funnel span { background:#eef0f4; border-radius:6px; padding:2px 8px; font-size:12px; }
+  .md pre { background:#f3f4f7; padding:10px; border-radius:6px; overflow:auto; font-size:12.5px; }
+  .md code { font-family:var(--mono); font-size:12.5px; background:#f3f4f7; padding:0 3px; border-radius:3px; }
+  .md pre code { background:none; padding:0; } .md blockquote { border-left:3px solid var(--line); margin:0; padding-left:12px; color:var(--muted); }
+  .md h1 { font-size:18px; } .md h2 { font-size:16px; border-bottom:1px solid var(--line); padding-bottom:4px; } .md h3, .md h4 { font-size:14px; }
+  .layout { display:grid; grid-template-columns:220px 1fr; gap:16px; }
+  .files a { display:block; padding:2px 0; font-size:13px; word-break:break-all; } .files a.sel { font-weight:600; color:var(--fg); }
+  label { display:inline-flex; gap:4px; align-items:center; }
+  .now { display:flex; gap:10px; align-items:center; font-weight:500; }
+  .spinner { width:16px; height:16px; border:2px solid #cdd6f6; border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; flex:none; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .log { font-family:var(--mono); font-size:12.5px; max-height:300px; overflow:auto; margin:8px 0 0; padding:8px 10px; background:#f3f4f7; border-radius:6px; }
+  .log div { white-space:pre-wrap; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:0 0 16px; }
+  .tabs a { padding:8px 14px; text-decoration:none; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tabs a.on { color:var(--fg); border-bottom-color:var(--accent); font-weight:600; }
+  .totals { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .totals span { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:6px 12px; }
+  .totals b { font-size:16px; margin-right:4px; }
+  details.mod { background:var(--card); border:1px solid var(--line); border-radius:8px; margin-bottom:10px; }
+  details.mod > summary { padding:10px 14px; cursor:pointer; font-weight:600; display:flex; gap:10px; align-items:center; }
+  details.mod > summary .chips { margin-left:auto; font-weight:400; }
+  details.feat { border-top:1px solid var(--line); }
+  details.feat > summary { padding:8px 14px 8px 30px; cursor:pointer; display:flex; gap:10px; align-items:center; }
+  .featbody { padding:0 14px 12px 30px; }
+  .chip { display:inline-block; font-size:12px; padding:1px 8px; border-radius:10px; background:#eef0f4; color:var(--muted); margin-left:4px; }
+  .chip.fail { background:#fbe5e3; color:var(--bad); } .chip.pass { background:#e3f4ea; color:var(--ok); }
+  .chip.err { background:#fff3dc; color:var(--warn); } .chip.bug { background:var(--bad); color:#fff; }
+  .chip.out { text-decoration:line-through; }
+  .code { font-family:var(--mono); font-size:12px; background:#f3f4f7; padding:1px 5px; border-radius:4px; margin:0 4px 4px 0; display:inline-block; word-break:break-all; }
+  pre.out { background:#f3f4f7; padding:10px; border-radius:6px; overflow:auto; font-size:12px; max-height:320px; white-space:pre-wrap; }
+  .explain { color:var(--muted); margin:0 0 12px; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .seg button { border:none; border-radius:0; } .seg button.on { background:var(--accent); color:#fff; }
+  .graphwrap { display:grid; grid-template-columns:1fr 340px; gap:12px; }
+  .graph { background:#fff; border:1px solid var(--line); border-radius:8px; height:72vh; overflow:hidden; cursor:grab; user-select:none; }
+  .graph:active { cursor:grabbing; }
+  .graph svg { width:100%; height:100%; display:block; }
+  .gn rect { fill:#fff; stroke:#c9cfdb; stroke-width:1.2; }
+  .gn { cursor:pointer; } .gn:hover rect { stroke:var(--accent); stroke-width:2; }
+  .gn.sel rect { stroke:var(--accent); stroke-width:2.5; }
+  .gn text { font:12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill:var(--fg); }
+  .gn text.sub { font-size:11px; fill:var(--muted); }
+  .gn.root rect { fill:#1d2433; stroke:#1d2433; } .gn.root text { fill:#fff; } .gn.root text.sub { fill:#c9cfdb; }
+  .gn.module rect { fill:#eef3ff; stroke:#7d9cf0; }
+  .gn.feature.out rect { stroke-dasharray:4 3; fill:#f7f8fa; } .gn.feature.out text { fill:var(--muted); }
+  .gn.failed rect { fill:#fdecea; stroke:#e0786e; } .gn.passed rect { fill:#e9f6ee; stroke:#6cbf8c; }
+  .gn.error rect { fill:#fff5e0; stroke:#e6b45a; } .gn.untested rect { fill:#f7f8fa; stroke:#d5dae3; }
+  .gn.bug rect { fill:var(--bad); stroke:var(--bad); } .gn.bug text { fill:#fff; } .gn.bug text.sub { fill:#ffd9d5; }
+  .gn .more { fill:var(--accent); } .gn .moretxt { fill:#fff; font-size:10.5px; font-weight:600; }
+  .ge { fill:none; stroke:#c3c9d5; stroke-width:1.3; }
+  .legend { display:flex; flex-wrap:wrap; gap:10px; font-size:12px; color:var(--muted); margin:8px 0 0; }
+  .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:4px; vertical-align:-2px; border:1px solid #c9cfdb; }
+  .side { max-height:72vh; overflow:auto; } .log .t { color:var(--muted); margin-right:8px; }
+</style>
+</head>
+<body>
+<header>
+  <b>qap review</b>
+  <a href="#/" data-nav="runs">Runs</a>
+  <a href="#/inbox" data-nav="inbox">Inbox</a>
+  <a href="#/new" data-nav="new">Start run</a>
+</header>
+<main id="app"><p class="muted">Loading…</p></main>
+
+<script>
+"use strict";
+const $app = document.getElementById("app");
+let pollTimer = null;
+
+// ------------------------------------------------------------------ helpers
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  const text = await r.text();
+  let body; try { body = JSON.parse(text); } catch { body = text; }
+  if (!r.ok) throw new Error((body && body.detail) || text || r.statusText);
+  return body;
+}
+const post = (path, data) => api(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)});
+function badge(status) {
+  const s = String(status || ""); const cls = s.startsWith("waiting") ? "waiting" : s;
+  return `<span class="badge ${esc(cls)}">${esc(s)}</span>`;
+}
+const FUNNEL = ["features","hypotheses","tests_written","failing_tests","reports","reproduced","validated",
+  "merged_duplicates","rejected","vlob_entries","solution_options","approved_g4","prs_opened","prs_approved_g5"];
+function funnel(f) {
+  const keys = FUNNEL.filter(k => k in (f || {}));
+  return keys.length ? `<div class="funnel">${keys.map(k => `<span>${esc(k)}: <b>${f[k]}</b></span>`).join("→")}</div>`
+                     : `<span class="muted">no funnel yet</span>`;
+}
+
+// ------------------------------------------------------------------ tiny markdown renderer
+function inline(s) {
+  return esc(s)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/(^|[^*])\*([^*]+)\*/g, "$1<i>$2</i>")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+}
+function md(src) {
+  const lines = String(src).replace(/\r/g, "").split("\n");
+  const out = []; let i = 0;
+  while (i < lines.length) {
+    const ln = lines[i];
+    if (/^```/.test(ln)) {                                   // fenced code
+      const buf = []; i++;
+      while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+      i++; out.push(`<pre><code>${esc(buf.join("\n"))}</code></pre>`); continue;
+    }
+    if (/^ {4}\S/.test(ln)) {                                // indented code
+      const buf = [];
+      while (i < lines.length && (/^ {4}/.test(lines[i]) || lines[i] === "")) buf.push(lines[i++].slice(4));
+      out.push(`<pre><code>${esc(buf.join("\n").trimEnd())}</code></pre>`); continue;
+    }
+    let m = ln.match(/^(#{1,6})\s+(.*)$/);
+    if (m) {
+      const box = m[2].match(/^\[( |x|X)\]\s+(.*)$/);
+      const body = box ? `${box[1].trim() ? "☑" : "☐"} ${inline(box[2])}` : inline(m[2]);
+      out.push(`<h${m[1].length}>${body}</h${m[1].length}>`); i++; continue;
+    }
+    if (/^\|.*\|\s*$/.test(ln)) {                            // table
+      const rows = [];
+      while (i < lines.length && /^\|.*\|\s*$/.test(lines[i])) rows.push(lines[i++]);
+      const cells = r => r.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map(c => inline(c.trim().replace(/\\\|/g, "|")));
+      const body = rows.filter((r, k) => !(k === 1 && /^\|[\s:|-]+\|$/.test(r.trim())));
+      out.push(`<table><thead><tr>${cells(body[0]).map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>` +
+               body.slice(1).map(r => `<tr>${cells(r).map(c => `<td>${c}</td>`).join("")}</tr>`).join("") + "</tbody></table>");
+      continue;
+    }
+    if (/^\s*([-*]|\d+\.)\s+/.test(ln)) {                    // lists (+ checkboxes)
+      const ordered = /^\s*\d+\./.test(ln); const items = [];
+      while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) {
+        let t = lines[i++].replace(/^\s*([-*]|\d+\.)\s+/, "");
+        const box = t.match(/^\[( |x|X)\]\s+(.*)$/);
+        items.push(box ? `<li>${box[1].trim() ? "☑" : "☐"} ${inline(box[2])}</li>` : `<li>${inline(t)}</li>`);
+      }
+      out.push(ordered ? `<ol>${items.join("")}</ol>` : `<ul>${items.join("")}</ul>`); continue;
+    }
+    if (/^>\s?/.test(ln)) {
+      const buf = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, ""));
+      out.push(`<blockquote>${inline(buf.join(" "))}</blockquote>`); continue;
+    }
+    if (/^---+\s*$/.test(ln)) { out.push("<hr>"); i++; continue; }
+    if (!ln.trim()) { i++; continue; }
+    const buf = [];
+    while (i < lines.length && lines[i].trim() && !/^(#|```|\||>|\s*([-*]|\d+\.)\s|---)/.test(lines[i])) buf.push(lines[i++]);
+    if (!buf.length) buf.push(lines[i++]);
+    out.push(`<p>${inline(buf.join(" "))}</p>`);
+  }
+  return out.join("\n");
+}
+
+// ------------------------------------------------------------------ views
+async function viewRuns() {
+  const runs = await api("/api/runs");
+  $app.innerHTML = `<h1>Runs</h1><div class="card">${runs.length ? `<table><thead><tr><th>Run</th><th>Project</th><th>Status</th><th>Updated</th></tr></thead><tbody>
+    ${runs.map(r => `<tr><td><a href="#/runs/${encodeURIComponent(r.run_id)}">${esc(r.run_id)}</a></td><td>${esc(r.project)}</td>
+      <td>${badge(r.status)}</td><td class="muted">${esc(String(r.updated_at).slice(0, 19))}</td></tr>`).join("")}
+    </tbody></table>` : `<p class="muted">No runs yet. <a href="#/new">Start one.</a></p>`}</div>`;
+}
+
+async function viewInbox() {
+  const items = await api("/api/inbox");
+  $app.innerHTML = `<h1>Pending gates</h1>${items.length ? items.map(it => `<div class="card">
+      <div class="row"><b class="grow"><a href="#/runs/${encodeURIComponent(it.run_id)}">${esc(it.run_id)}</a></b>${badge(it.status)}</div>
+      <p>${esc(it.pending?.summary || "")}</p>
+      <p class="muted">Pending: ${esc((it.pending?.pending || []).join(", "))}</p></div>`).join("")
+    : `<div class="card muted">Nothing waiting for review.</div>`}`;
+}
+
+function viewNew() {
+  $app.innerHTML = `<h1>Start a run</h1><div class="card">
+    <p><label class="grow" style="display:block">Path to the target's qap.yaml<input type="text" id="cfg" placeholder="/path/to/repo/qap.yaml"></label></p>
+    <p class="row">Lanes:
+      <label><input type="checkbox" value="left" checked> left (find bugs)</label>
+      <label><input type="checkbox" value="right" checked> right (reproduce reports)</label>
+      <label><input type="checkbox" value="fix"> fix only (VLOB → PR)</label></p>
+    <p><button class="primary" id="go">Start</button> <span id="msg"></span></p></div>`;
+  document.getElementById("go").onclick = async () => {
+    const lanes = [...$app.querySelectorAll("input[type=checkbox]:checked")].map(x => x.value);
+    const msg = document.getElementById("msg");
+    try {
+      const r = await post("/api/runs", {config_path: document.getElementById("cfg").value.trim(), lanes});
+      location.hash = `#/runs/${encodeURIComponent(r.run_id)}`;
+    } catch (e) { msg.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  };
+}
+
+const ARTIFACT_FOR_GATE = {G1: "01_features.md", G2: "03_hypotheses.md", G3: "06_repro.md", G4: "09_solutions.md", G5: "11_execution.md"};
+
+async function gateCard(runId, p) {
+  let choices = "";
+  if (p.gate_id === "G4") {
+    try {
+      const sol = await api(`/api/runs/${encodeURIComponent(runId)}/artifacts/09_solutions.json`);
+      const opts = (typeof sol === "string" ? JSON.parse(sol) : sol).options || [];
+      choices = p.pending.map(b => {
+        const mine = opts.filter(o => o.bug_id === b);
+        return mine.length ? `<p class="row"><span style="min-width:90px">${esc(b)}</span><select data-choice="${esc(b)}" class="grow">
+          ${mine.map((o, k) => `<option value="${esc(o.id)}" ${k === 0 ? "selected" : ""}>${esc(o.id)} (${esc(o.risk)}) — ${esc(o.approach.slice(0, 90))}</option>`).join("")}
+          </select></p>` : "";
+      }).join("");
+    } catch { /* no solutions json: approve takes defaults */ }
+  }
+  const items = p.pending || [];
+  return `<div class="card" id="gate">
+    <div class="row"><h2 class="grow" style="margin:0">Gate ${esc(p.gate_id)} is waiting</h2></div>
+    <p>${esc(p.summary)}</p>
+    ${choices}
+    ${items.length > 1 ? `<details><summary class="muted">Apply to some items only (${items.length} pending)</summary>
+       <p class="row">${items.map(b => `<label><input type="checkbox" data-item value="${esc(b)}"> ${esc(b)}</label>`).join(" ")}</p></details>` : ""}
+    <p><textarea id="reason" rows="2" placeholder="${p.gate_id === "G1" ? "Reject: notes for re-extraction" : p.gate_id === "G3" ? "Reject: notes for re-reproduction" : "Reason / notes (optional)"}"></textarea></p>
+    <div class="row">
+      <button class="primary" data-act="approve">Approve</button>
+      ${p.gate_id !== "G5" ? `<button data-act="edit" title="Submit the edited ${esc(ARTIFACT_FOR_GATE[p.gate_id])}">Submit edit</button>` : ""}
+      <button class="danger" data-act="reject">Reject</button>
+      <span id="gatemsg" class="grow"></span>
+    </div>
+    <p class="muted" style="margin-bottom:0">To edit: open <a href="#" data-open="${esc(ARTIFACT_FOR_GATE[p.gate_id])}">${esc(ARTIFACT_FOR_GATE[p.gate_id])}</a>, click Edit, Save, then Submit edit.</p>
+  </div>`;
+}
+
+function bindGate(runId, p) {
+  const card = document.getElementById("gate"); if (!card) return;
+  card.querySelectorAll("button[data-act]").forEach(btn => btn.onclick = async () => {
+    const sel = [...card.querySelectorAll("input[data-item]:checked")].map(x => x.value);
+    const choices = {};
+    card.querySelectorAll("select[data-choice]").forEach(s => choices[s.dataset.choice] = s.value);
+    const body = {action: btn.dataset.act, reason: document.getElementById("reason").value,
+                  bug_ids: sel.length ? sel : null, choices: btn.dataset.act === "approve" ? choices : {}};
+    card.querySelectorAll("button").forEach(b => b.disabled = true);
+    try { await post(`/api/runs/${encodeURIComponent(runId)}/gates/${p.gate_id}`, body); route(); }
+    catch (e) { document.getElementById("gatemsg").innerHTML = `<span class="err">${esc(e.message)}</span>`;
+                card.querySelectorAll("button").forEach(b => b.disabled = false); }
+  });
+}
+
+function tabs(runId, on) {
+  const id = encodeURIComponent(runId);
+  return `<nav class="tabs"><a href="#/runs/${id}" class="${on === "overview" ? "on" : ""}">Overview</a>
+    <a href="#/runs/${id}/features" class="${on === "features" ? "on" : ""}">Feature tree</a>
+    <a href="#/runs/${id}/repro" class="${on === "repro" ? "on" : ""}">Simulation &amp; reproduction</a></nav>`;
+}
+
+// remember which <details> are open across refreshes
+const openKeys = new Set();
+function keepOpen(root) {
+  root.querySelectorAll("details[data-key]").forEach(el => {
+    if (openKeys.has(el.dataset.key)) el.open = true;
+    el.addEventListener("toggle", () => el.open ? openKeys.add(el.dataset.key) : openKeys.delete(el.dataset.key));
+  });
+}
+const RESULT_CHIP = {failed: "fail", passed: "pass", error: "err"};
+const RESULT_TEXT = {failed: "test failed → possible bug", passed: "test passed", error: "test couldn't run"};
+function resultChip(t) { return t ? `<span class="chip ${RESULT_CHIP[t.result]}">${esc(RESULT_TEXT[t.result])}</span>` : `<span class="chip">not tested yet</span>`; }
+function candChip(c) {
+  if (!c) return "";
+  if (c.bug_id) return `<span class="chip bug">${esc(c.bug_id)}</span>`;
+  return `<span class="chip">${esc(c.status)}</span>`;
+}
+
+function hypRow(h) {
+  const t = h.test;
+  return `<details class="feat" data-key="h:${esc(h.id)}" style="border:none"><summary style="padding:4px 0">
+      <span class="code">${esc(h.id)}</span><span class="grow">${esc(h.title)}</span>
+      <span class="chip">${esc(h.priority)}</span><span class="chip">${esc(h.category)}</span>${resultChip(t)}${candChip(h.candidate)}</summary>
+    <div style="padding:4px 0 10px 20px">
+      <p style="margin:4px 0">${esc(h.rationale)}</p>
+      <p class="muted" style="margin:4px 0">How to test: ${esc(h.test_strategy)}</p>
+      ${t ? `<p style="margin:4px 0">Test <span class="code">${esc(t.path)}</span> exit ${esc(t.exit_code)}</p><pre class="out">${esc(t.output || "(no output)")}</pre>` : ""}
+      ${h.candidate?.reason ? `<p class="muted">Validation: ${esc(h.candidate.status)}: ${esc(h.candidate.reason)}</p>` : ""}
+    </div></details>`;
+}
+
+// ------------------------------------------------------------------ feature graph (SVG, no libraries)
+const G = { runId: null, collapsed: new Set(), k: 1, tx: 30, ty: 30, sel: null, nodes: {} };
+const NODE_W = 236, NODE_H = 46, COL_W = 290, ROW_H = 58;
+const HYP_STATUS = h => h.test ? h.test.result : "untested";
+const trunc = (s, n) => (s = String(s ?? "")).length > n ? s.slice(0, n - 1) + "…" : s;
+
+function graphData(project, tr) {
+  const root = { id: "root", kind: "root", label: project, sub: `${tr.totals.modules} modules · ${tr.totals.features} features`, children: [] };
+  for (const m of tr.modules) {
+    const mn = { id: "m:" + m.name, kind: "module", label: "📁 " + m.name, data: m, children: [],
+      sub: `${m.counts.features} feature(s)` + (m.counts.failing ? ` · ${m.counts.failing} failing` : "") + (m.counts.bugs ? ` · ${m.counts.bugs} bug(s)` : "") };
+    for (const f of m.features) {
+      const fails = f.hypotheses.filter(h => h.test?.result === "failed").length;
+      const fn = { id: "f:" + f.id, kind: "feature", cls: f.in_scope ? "" : "out", label: `${f.id} ${f.name}`, data: f, children: [],
+        sub: f.hypotheses.length ? `${f.hypotheses.length} guess(es)` + (fails ? ` · ${fails} failing` : "") : (f.in_scope ? "no guesses yet" : "out of scope") };
+      for (const h of f.hypotheses) {
+        const st = HYP_STATUS(h);
+        const hn = { id: "h:" + h.id, kind: "hyp", cls: st, label: `${h.id} ${h.title}`, data: h, children: [],
+          sub: `${h.priority} · ${({failed: "test failed", passed: "test passed", error: "test couldn't run", untested: "not tested"})[st]}` };
+        if (h.candidate?.bug_id) hn.children.push({ id: "b:" + h.candidate.bug_id + ":" + h.id, kind: "bug", cls: "bug", label: h.candidate.bug_id,
+          sub: "verified bug", data: h, children: [] });
+        fn.children.push(hn);
+      }
+      mn.children.push(fn);
+    }
+    root.children.push(mn);
+  }
+  return root;
+}
+
+function layoutGraph(root) {
+  let row = 0; const out = [];
+  (function place(n, depth) {
+    n.x = depth * COL_W; out.push(n);
+    const kids = G.collapsed.has(n.id) ? [] : n.children;
+    if (!kids.length) { n.y = row++ * ROW_H; return; }
+    kids.forEach(c => place(c, depth + 1));
+    n.y = (kids[0].y + kids[kids.length - 1].y) / 2;
+  })(root, 0);
+  return out;
+}
+
+function defaultCollapse(root) {
+  G.collapsed.clear();
+  const feats = root.children.reduce((a, m) => a + m.children.length, 0);
+  const hyps = root.children.reduce((a, m) => a + m.children.reduce((b, f) => b + f.children.length, 0), 0);
+  for (const m of root.children) {
+    if (feats > 40) G.collapsed.add(m.id);
+    for (const f of m.children) if (hyps > 30 && f.children.length) G.collapsed.add(f.id);
+  }
+}
+
+function drawGraph(root) {
+  const nodes = layoutGraph(root); G.nodes = {};
+  nodes.forEach(n => G.nodes[n.id] = n);
+  const edges = [];
+  for (const n of nodes) if (!G.collapsed.has(n.id)) for (const c of n.children) {
+    const x1 = n.x + NODE_W, y1 = n.y + NODE_H / 2, x2 = c.x, y2 = c.y + NODE_H / 2, mx = (x1 + x2) / 2;
+    edges.push(`<path class="ge" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/>`);
+  }
+  const body = nodes.map(n => {
+    const hidden = G.collapsed.has(n.id) ? n.children.length : 0;
+    return `<g class="gn ${n.kind} ${n.cls || ""} ${G.sel === n.id ? "sel" : ""}" data-id="${esc(n.id)}" transform="translate(${n.x},${n.y})">
+      <rect width="${NODE_W}" height="${NODE_H}" rx="8"/>
+      <text x="10" y="19">${esc(trunc(n.label, 34))}</text><text class="sub" x="10" y="35">${esc(trunc(n.sub, 40))}</text>
+      ${hidden ? `<circle class="more" cx="${NODE_W}" cy="${NODE_H / 2}" r="11"/><text class="moretxt" x="${NODE_W}" y="${NODE_H / 2 + 4}" text-anchor="middle">+${hidden}</text>` : ""}
+      <title>${esc(n.label)}\n${esc(n.sub)}</title></g>`;
+  }).join("");
+  const svg = document.getElementById("gsvg");
+  svg.innerHTML = `<g id="gview" transform="translate(${G.tx},${G.ty}) scale(${G.k})">${edges.join("")}${body}</g>`;
+}
+
+function fitGraph() {
+  const view = document.getElementById("gview"), box = document.getElementById("gbox");
+  if (!view || !box) return;
+  const b = view.getBBox(); const W = box.clientWidth, H = box.clientHeight;
+  G.k = Math.min(1.2, Math.max(0.2, Math.min((W - 40) / (b.width || 1), (H - 40) / (b.height || 1))));
+  G.tx = 20 - b.x * G.k; G.ty = Math.max(20, (H - b.height * G.k) / 2) - b.y * G.k;
+  view.setAttribute("transform", `translate(${G.tx},${G.ty}) scale(${G.k})`);
+}
+
+function nodeDetails(n) {
+  if (!n) return `<p class="muted">Click a box to see its details. Click a box with a blue <b>+N</b> to open it.</p>`;
+  const d = n.data;
+  if (n.kind === "root") return `<h2 style="margin-top:0">${esc(n.label)}</h2><p class="muted">${esc(n.sub)}</p>`;
+  if (n.kind === "module") return `<h2 style="margin-top:0">${esc(d.name)}</h2><p>${d.counts.features} feature(s), ${d.counts.hypotheses} bug guess(es),
+      ${d.counts.tested} tested, ${d.counts.failing} failing, ${d.counts.bugs} verified bug(s).</p>`;
+  if (n.kind === "feature") return `<h2 style="margin-top:0">${esc(d.id)}: ${esc(d.name)}</h2>${d.in_scope ? "" : `<p><span class="chip">out of scope</span></p>`}
+      <p>${esc(d.description)}</p><p class="muted" style="margin-bottom:2px">Entry points</p><p>${d.entry_points.map(e => `<span class="code">${esc(e)}</span>`).join("") || "—"}</p>
+      <p class="muted" style="margin-bottom:2px">Source</p><p>${d.source_refs.map(e => `<span class="code">${esc(e)}</span>`).join("") || "—"}</p>`;
+  const h = d, t = h.test;
+  return `<h2 style="margin-top:0">${esc(h.id)}: ${esc(h.title)}</h2>
+    <p>${resultChip(t)}${candChip(h.candidate)} <span class="chip">${esc(h.priority)}</span><span class="chip">${esc(h.category)}</span><span class="chip">risk ${esc(h.risk)}</span></p>
+    <p>${esc(h.rationale)}</p><p class="muted">How to test: ${esc(h.test_strategy)}</p>
+    ${t ? `<p class="muted" style="margin-bottom:2px">Test <span class="code">${esc(t.path)}</span> (exit ${esc(t.exit_code)})</p><pre class="out">${esc(t.output || "(no output)")}</pre>` : ""}
+    ${h.candidate?.reason ? `<p class="muted">Stage 7: ${esc(h.candidate.status)}: ${esc(h.candidate.reason)}</p>` : ""}`;
+}
+
+function bindGraph(root) {
+  const box = document.getElementById("gbox"), side = document.getElementById("gside");
+  let drag = null, moved = false;
+  box.onmousedown = e => { drag = { x: e.clientX, y: e.clientY, tx: G.tx, ty: G.ty }; moved = false; };
+  window.onmousemove = e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+    G.tx = drag.tx + dx; G.ty = drag.ty + dy; document.getElementById("gview")?.setAttribute("transform", `translate(${G.tx},${G.ty}) scale(${G.k})`); };
+  window.onmouseup = () => { drag = null; };
+  box.onwheel = e => { e.preventDefault(); const r = box.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+    const k = Math.min(2.5, Math.max(0.15, G.k * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+    G.tx = px - (px - G.tx) * k / G.k; G.ty = py - (py - G.ty) * k / G.k; G.k = k;
+    document.getElementById("gview").setAttribute("transform", `translate(${G.tx},${G.ty}) scale(${G.k})`); };
+  box.onclick = e => {
+    if (moved) return;
+    const g = e.target.closest(".gn"); if (!g) return;
+    const n = G.nodes[g.dataset.id]; if (!n) return;
+    if (n.children.length) G.collapsed.has(n.id) ? G.collapsed.delete(n.id) : G.collapsed.add(n.id);
+    G.sel = n.id; drawGraph(root); side.innerHTML = nodeDetails(n);
+  };
+  document.getElementById("gfit").onclick = fitGraph;
+  document.getElementById("gexpand").onclick = () => { G.collapsed.clear(); drawGraph(root); fitGraph(); };
+  document.getElementById("gmods").onclick = () => { G.collapsed.clear(); root.children.forEach(m => G.collapsed.add(m.id)); drawGraph(root); fitGraph(); };
+}
+
+async function viewTree(runId) {
+  const [d, tr] = await Promise.all([api(`/api/runs/${encodeURIComponent(runId)}`), api(`/api/runs/${encodeURIComponent(runId)}/tree`)]);
+  const status = d.run.status, T = tr.totals;
+  const mode = localStorage.getItem("qapTreeMode") || "graph";
+  const toggle = `<span class="seg"><button data-mode="graph" class="${mode === "graph" ? "on" : ""}">Graph</button><button data-mode="list" class="${mode === "list" ? "on" : ""}">List</button></span>`;
+  const bindToggle = () => $app.querySelectorAll(".seg button").forEach(b => b.onclick = () => { localStorage.setItem("qapTreeMode", b.dataset.mode); viewTree(runId); });
+  if (mode === "graph") {
+    const root = graphData(d.run.project, tr);
+    const first = G.runId !== runId;
+    if (first) { G.runId = runId; G.sel = null; defaultCollapse(root); }
+    $app.innerHTML = `<div class="row"><h1 class="grow">${esc(runId)}</h1>${badge(status)}</div>${tabs(runId, "features")}
+      ${activity(d, status)}
+      <div class="totals"><span><b>${T.modules}</b>modules</span><span><b>${T.features}</b>features</span>
+        <span><b>${T.hypotheses}</b>bug guesses</span><span><b>${T.tests}</b>tests run</span><span><b>${T.failing}</b>failing</span>
+        <span><b>${d.bugs.length}</b>verified bugs</span></div>
+      <div class="row" style="margin-bottom:10px">${toggle}<span class="grow"></span>
+        <button id="gmods">Modules only</button><button id="gexpand">Expand all</button><button id="gfit">Fit to screen</button></div>
+      ${tr.modules.length ? `<div class="graphwrap"><div class="graph" id="gbox"><svg id="gsvg"></svg></div><div class="card side" id="gside">${nodeDetails(G.nodes[G.sel])}</div></div>
+        <div class="legend"><span><i style="background:#eef3ff;border-color:#7d9cf0"></i>module</span><span><i></i>feature</span>
+          <span><i style="border-style:dashed"></i>out of scope</span><span><i style="background:#fdecea;border-color:#e0786e"></i>test failed</span>
+          <span><i style="background:#e9f6ee;border-color:#6cbf8c"></i>test passed</span><span><i style="background:#fff5e0;border-color:#e6b45a"></i>test couldn't run</span>
+          <span><i style="background:#f7f8fa"></i>not tested yet</span><span><i style="background:var(--bad);border-color:var(--bad)"></i>verified bug</span>
+          <span>· click a box to open/close it · drag to move · scroll to zoom</span></div>`
+        : `<div class="card muted">No features yet. They appear after stage 1 (Reading the code and listing features).</div>`}`;
+    bindToggle();
+    if (tr.modules.length) { drawGraph(root); bindGraph(root); if (first) fitGraph(); }
+    if (status === "running" || d.busy) pollTimer = setTimeout(() => viewTree(runId), 4000);
+    return;
+  }
+  const filter = (document.getElementById("q") || {}).value || "";
+  $app.innerHTML = `<div class="row"><h1 class="grow">${esc(runId)}</h1>${badge(status)}</div>${tabs(runId, "features")}
+    ${activity(d, status)}
+    <div class="totals"><span><b>${T.modules}</b>modules</span><span><b>${T.features}</b>features</span>
+      <span><b>${T.hypotheses}</b>bug guesses</span><span><b>${T.tests}</b>tests run</span><span><b>${T.failing}</b>failing</span>
+      <span><b>${d.bugs.length}</b>verified bugs</span></div>
+    <div class="row" style="margin-bottom:12px">${toggle}<input type="text" id="q" class="grow" placeholder="Filter by module, feature, file or guess…" value="${esc(filter)}">
+      <button id="expand">Expand all</button><button id="collapse">Collapse all</button></div>
+    ${tr.modules.length ? "" : `<div class="card muted">No features yet. They appear after stage 1 (Reading the code and listing features).</div>`}
+    ${tr.modules.map(m => `<details class="mod" data-key="m:${esc(m.name)}" data-text="${esc((m.name + " " + m.features.map(f => [f.name, f.description, f.source_refs.join(" "), f.entry_points.join(" "), f.hypotheses.map(h => h.title).join(" ")].join(" ")).join(" ")).toLowerCase())}">
+      <summary>📁 ${esc(m.name)}<span class="chips"><span class="chip">${m.counts.features} feature(s)</span>
+        ${m.counts.hypotheses ? `<span class="chip">${m.counts.hypotheses} guess(es)</span>` : ""}
+        ${m.counts.failing ? `<span class="chip fail">${m.counts.failing} failing</span>` : ""}
+        ${m.counts.bugs ? `<span class="chip bug">${m.counts.bugs} bug(s)</span>` : ""}</span></summary>
+      ${m.features.map(f => `<details class="feat" data-key="f:${esc(f.id)}">
+        <summary><span class="code">${esc(f.id)}</span><span class="grow ${f.in_scope ? "" : "chip out"}">${esc(f.name)}</span>
+          ${f.in_scope ? "" : `<span class="chip">out of scope</span>`}
+          ${f.hypotheses.length ? `<span class="chip">${f.hypotheses.length} guess(es)</span>` : ""}
+          ${f.hypotheses.filter(h => h.test?.result === "failed").length ? `<span class="chip fail">${f.hypotheses.filter(h => h.test?.result === "failed").length} failing</span>` : ""}</summary>
+        <div class="featbody">
+          <p style="margin:4px 0 8px">${esc(f.description)}</p>
+          <p style="margin:4px 0"><span class="muted">Entry points:</span> ${f.entry_points.map(e => `<span class="code">${esc(e)}</span>`).join("") || "—"}</p>
+          <p style="margin:4px 0"><span class="muted">Source:</span> ${f.source_refs.map(e => `<span class="code">${esc(e)}</span>`).join("") || "—"}</p>
+          ${f.hypotheses.length ? `<p class="muted" style="margin:10px 0 2px">Possible bugs (stage 3) and their tests (stage 4):</p>${f.hypotheses.map(hypRow).join("")}`
+                                : `<p class="muted" style="margin:10px 0 0">No bug guesses yet (stage 3 runs after G1 is approved).</p>`}
+        </div></details>`).join("")}
+    </details>`).join("")}
+    ${tr.unassigned_hypotheses.length ? `<h2>Guesses not linked to a feature</h2><div class="card">${tr.unassigned_hypotheses.map(hypRow).join("")}</div>` : ""}
+    ${tr.other_checks.length ? `<h2>Automatic checks</h2><div class="card">${tr.other_checks.map(c => `<details class="feat" data-key="c:${esc(c.path)}" style="border:none">
+      <summary style="padding:4px 0"><span class="code grow">${esc(c.path)}</span>${resultChip(c)}${candChip(c.candidate)}</summary><pre class="out">${esc(c.output)}</pre></details>`).join("")}</div>` : ""}`;
+  keepOpen($app);
+  bindToggle();
+  const q = document.getElementById("q");
+  const apply = () => { const v = q.value.trim().toLowerCase();
+    $app.querySelectorAll("details.mod").forEach(m => { m.style.display = !v || m.dataset.text.includes(v) ? "" : "none"; if (v && m.dataset.text.includes(v)) m.open = true; }); };
+  q.oninput = apply; apply();
+  document.getElementById("expand").onclick = () => $app.querySelectorAll("details.mod, details.feat:not([data-key^='h:'])").forEach(x => x.open = true);
+  document.getElementById("collapse").onclick = () => $app.querySelectorAll("details").forEach(x => x.open = false);
+  if (status === "running" || d.busy) pollTimer = setTimeout(() => viewTree(runId), 4000);
+}
+
+const REPRO_TEXT = {reproduced: "reproduced: test fails", approved: "approved at G3", not_a_bug: "not a bug",
+  not_reproduced: "couldn't reproduce", parked: "parked for a human", rejected_g3: "rejected at G3"};
+const REPRO_CHIP = {reproduced: "fail", approved: "fail", not_a_bug: "pass", not_reproduced: "err", parked: "err", rejected_g3: ""};
+
+async function viewRepro(runId) {
+  const [d, tr] = await Promise.all([api(`/api/runs/${encodeURIComponent(runId)}`), api(`/api/runs/${encodeURIComponent(runId)}/tree`)]);
+  const status = d.run.status, T = tr.totals;
+  $app.innerHTML = `<div class="row"><h1 class="grow">${esc(runId)}</h1>${badge(status)}</div>${tabs(runId, "repro")}
+    ${activity(d, status)}
+    <p class="explain">For each bug report (GitHub issue or report file), the LLM <b>simulates</b> the steps the reporter
+      describes by writing a test, then runs it in Docker. A report counts as <b>reproduced</b> only if that test fails on
+      today's code. If the test doesn't fail, qap retries a few times, then marks the report "couldn't reproduce".
+      You review the reproductions at gate G3. Then stage 7 re-runs each failing test several times; only bugs that fail every time get a BUG id.</p>
+    <div class="totals"><span><b>${T.reports}</b>reports</span><span><b>${T.reproduced}</b>reproduced</span>
+      <span><b>${tr.reports.filter(r => r.candidate?.bug_id).length}</b>verified bugs</span></div>
+    ${tr.reports.length ? tr.reports.map(r => `<details class="mod" data-key="r:${esc(r.id)}">
+      <summary><span class="code">${esc(r.id)}</span><span class="grow" style="font-weight:500">${esc(r.title)}</span>
+        <span class="chip ${REPRO_CHIP[r.status] || ""}">${esc(REPRO_TEXT[r.status] || r.status)}</span>${candChip(r.candidate)}</summary>
+      <div class="featbody" style="padding-left:14px">
+        <p class="muted" style="margin:0 0 6px">Source: ${/^github:/.test(r.source) ? esc(r.source) : `<span class="code">${esc(r.source)}</span>`} · attempts: ${esc(r.attempts)}</p>
+        <details class="feat" style="border:none"><summary style="padding:4px 0" class="muted">Report text</summary><div class="md">${md(r.body || "")}</div></details>
+        ${r.reason ? `<p><b>Result:</b> ${esc(r.reason)}</p>` : ""}
+        ${r.reviewer_notes ? `<p><b>Reviewer notes:</b> ${esc(r.reviewer_notes)}</p>` : ""}
+        ${r.test ? `<p style="margin:8px 0 4px"><b>Reproduction test</b> <span class="code">${esc(r.test.path)}</span> run with <span class="code">${esc(r.test.command)}</span></p>
+          <details class="feat" style="border:none"><summary style="padding:4px 0" class="muted">Test code</summary><pre class="out">${esc(r.test.content)}</pre></details>
+          <p class="muted" style="margin:6px 0 2px">Output on current code:</p><pre class="out">${esc(r.test.output || "(no output)")}</pre>` : ""}
+        ${r.candidate?.reason ? `<p class="muted">Validation (stage 7): ${esc(r.candidate.status)}: ${esc(r.candidate.reason)}</p>` : ""}
+      </div></details>`).join("")
+    : `<div class="card muted">No bug reports in this run. Reports are read when the run includes the right lane
+        (<span class="code">--lane right</span> or the default of both lanes), from the <span class="code">bug_sources</span> in qap.yaml.</div>`}`;
+  keepOpen($app);
+  if (status === "running" || d.busy) pollTimer = setTimeout(() => viewRepro(runId), 4000);
+}
+
+function activity(d, status) {
+  const ev = d.events || [];
+  const running = status === "running" || d.busy;
+  if (!ev.length && !running) return "";
+  const last = ev[ev.length - 1];
+  const since = last ? Math.max(0, Math.round((Date.now() - new Date(last.created_at)) / 1000)) : 0;
+  const nowText = last ? (last.kind === "doing" ? last.message : "Working…") : "Starting…";
+  const lines = ev.filter(e => e.kind === "step").map(e =>
+    `<div><span class="t">${esc(String(e.created_at).slice(11, 19))}</span>${esc(e.message)}</div>`).join("");
+  const body = `${running ? `<div class="now"><div class="spinner"></div><span class="grow">${esc(nowText)}</span>
+      <span class="muted">${Math.floor(since / 60)}:${String(since % 60).padStart(2, "0")}</span></div>` : ""}
+    ${lines ? `<div class="log" id="log">${lines}</div>` : ""}`;
+  return running ? `<div class="card">${body}</div>`
+                 : `<details class="card"><summary class="muted">Activity log (${ev.length} events)</summary>${body}</details>`;
+}
+
+async function viewRun(runId, selected) {
+  const d = await api(`/api/runs/${encodeURIComponent(runId)}`);
+  const status = d.run.status;
+  const p = d.pending;
+  const pick = selected || (p && ARTIFACT_FOR_GATE[p.gate_id] && d.artifacts.includes(ARTIFACT_FOR_GATE[p.gate_id]) ? ARTIFACT_FOR_GATE[p.gate_id]
+               : d.artifacts.find(a => a.endsWith(".md")));
+  const err = d.run.payload?.error;
+  $app.innerHTML = `
+    <div class="row"><h1 class="grow">${esc(runId)}</h1>${badge(status)}</div>
+    ${tabs(runId, "overview")}
+    <div class="card">${funnel(d.funnel)}
+      <p class="muted" style="margin:8px 0 0">Project ${esc(d.run.project)} · LLM ${d.llm_usage?.calls ?? 0} call(s),
+       ${d.llm_usage?.prompt_tokens ?? 0}+${d.llm_usage?.completion_tokens ?? 0} tokens</p>
+      ${err ? `<p class="err">${esc(err)}</p>` : ""}</div>
+    ${activity(d, status)}
+    ${p && status.startsWith("waiting") ? await gateCard(runId, p) : ""}
+    <div class="layout">
+      <div class="card files"><b>Artifacts</b>${d.artifacts.map(a => `<a href="#" data-open="${esc(a)}" class="${a === pick ? "sel" : ""}">${esc(a)}</a>`).join("") || `<p class="muted">none yet</p>`}</div>
+      <div class="card" id="viewer"><p class="muted">Select an artifact.</p></div>
+    </div>
+    ${d.prs.length ? `<h2>Pull requests</h2><div class="card"><table><thead><tr><th>Bug</th><th>PR</th><th>State</th><th>Flags</th></tr></thead><tbody>
+      ${d.prs.map(pr => `<tr><td>${esc(pr.bug_id)}</td><td>${/^https?:/.test(pr.url) ? `<a href="${esc(pr.url)}" target="_blank" rel="noopener">${esc(pr.url)}</a>` : esc(pr.url)}</td>
+        <td>${badge(pr.state)}</td><td>${pr.flagged.length ? `⚠ ${esc(pr.flagged.join("; "))}` : ""}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    <h2>Verified List of Bugs (${esc(d.run.project)})</h2><div class="card">${d.bugs.length ? `<table><thead><tr><th>ID</th><th>Severity</th><th>Status</th><th>Title</th></tr></thead><tbody>
+      ${d.bugs.map(b => `<tr><td>${esc(b.id)}</td><td>${esc(b.severity)}</td><td>${badge(b.status)}</td><td>${esc(b.title)}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">empty</p>`}</div>
+    ${d.gate_events.length ? `<h2>Gate history</h2><div class="card"><table><tbody>${d.gate_events.map(e => `<tr><td class="muted">${esc(String(e.created_at).slice(0, 19))}</td>
+      <td>${esc(e.gate_id)}</td><td>${esc(e.action)}</td><td>${esc(e.payload?.reviewer || "")}</td><td>${esc(e.payload?.reason || "")}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
+  if (p && status.startsWith("waiting")) bindGate(runId, p);
+  $app.querySelectorAll("[data-open]").forEach(a => a.onclick = ev => { ev.preventDefault(); openArtifact(runId, a.dataset.open, status); });
+  const log = document.getElementById("log"); if (log) log.scrollTop = log.scrollHeight;
+  if (pick) openArtifact(runId, pick, status);
+  if (status === "running" || d.busy) pollTimer = setTimeout(() => viewRun(runId, selected), 3000);
+}
+
+async function openArtifact(runId, name, status) {
+  const v = document.getElementById("viewer");
+  $app.querySelectorAll(".files a").forEach(a => a.classList.toggle("sel", a.dataset.open === name));
+  const url = `/api/runs/${encodeURIComponent(runId)}/artifacts/${name.split("/").map(encodeURIComponent).join("/")}`;
+  let text = await api(url);
+  if (typeof text !== "string") text = JSON.stringify(text, null, 2);
+  const editable = name.endsWith(".md") && String(status).startsWith("waiting");
+  const show = () => {
+    v.innerHTML = `<div class="row"><b class="grow">${esc(name)}</b>${editable ? `<button id="ed">Edit</button>` : ""}</div>
+      <div class="md">${name.endsWith(".md") ? md(text) : `<pre><code>${esc(text)}</code></pre>`}</div>`;
+    const ed = document.getElementById("ed"); if (ed) ed.onclick = edit;
+  };
+  const edit = () => {
+    v.innerHTML = `<div class="row"><b class="grow">Editing ${esc(name)}</b><button id="cancel">Cancel</button>
+      <button class="primary" id="save">Save</button></div><p><textarea class="editor" id="src"></textarea></p><span id="savemsg"></span>`;
+    document.getElementById("src").value = text;
+    document.getElementById("cancel").onclick = show;
+    document.getElementById("save").onclick = async () => {
+      const body = document.getElementById("src").value;
+      try { await api(url, {method:"PUT", headers:{"Content-Type":"text/markdown"}, body}); text = body; show();
+            v.insertAdjacentHTML("afterbegin", `<p class="muted">Saved. Now click <b>Submit edit</b> on the gate card.</p>`); }
+      catch (e) { document.getElementById("savemsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+    };
+  };
+  show();
+}
+
+// ------------------------------------------------------------------ router
+async function route() {
+  clearTimeout(pollTimer);
+  const h = location.hash || "#/";
+  document.querySelectorAll("header a").forEach(a => a.classList.toggle("active",
+    (h === "#/" && a.dataset.nav === "runs") || h.startsWith("#/" + a.dataset.nav)));
+  try {
+    let m;
+    if (h.startsWith("#/inbox")) await viewInbox();
+    else if (h.startsWith("#/new")) viewNew();
+    else if ((m = h.match(/^#\/runs\/([^/]+)\/features/))) await viewTree(decodeURIComponent(m[1]));
+    else if ((m = h.match(/^#\/runs\/([^/]+)\/repro/))) await viewRepro(decodeURIComponent(m[1]));
+    else if ((m = h.match(/^#\/runs\/([^/]+)/))) await viewRun(decodeURIComponent(m[1]));
+    else await viewRuns();
+  } catch (e) { $app.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+}
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>

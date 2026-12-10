@@ -1,0 +1,12 @@
+diff --git a/src/minishop/money.py b/src/minishop/money.py
+index 554398d..fc6dafc 100644
+--- a/src/minishop/money.py
++++ b/src/minishop/money.py
+@@ -16,5 +16,5 @@ def split_amount(cents: int, parts: int) -> list[int]:
+     """
+     if parts <= 0:
+         raise ValueError("parts must be positive")
+-    base = cents // parts
+-    return [base] * parts
++    base, remainder = divmod(cents, parts)
++    return [base + 1 if i < remainder else base for i in range(parts)]

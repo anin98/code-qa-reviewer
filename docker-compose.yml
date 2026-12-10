@@ -1,0 +1,28 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: qap
+      POSTGRES_PASSWORD: qap
+      POSTGRES_DB: qap
+    ports:
+      - "5433:5432"   # 5433 on the host so it doesn't clash with a local Postgres
+    volumes:
+      - qap-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qap"]
+      interval: 5s
+      retries: 10
+
+  # The sandbox image is not a long-running service: qap starts one throwaway
+  # container per test run / agent run. This entry exists so `docker compose build`
+  # builds it.
+  sandbox:
+    image: qap-sandbox:latest
+    build:
+      context: docker
+      dockerfile: sandbox.Dockerfile
+    profiles: ["build-only"]
+
+volumes:
+  qap-pg:

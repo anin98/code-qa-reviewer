@@ -1,0 +1,8 @@
+project: buggy-sample-node
+repo_path: .
+plugins: [node]
+bug_sources:
+  - type: file
+    path: reports/*.md
+executor: claude_code
+forge: {type: local, remote: ../../.qap/remotes/buggy-sample-node.git}

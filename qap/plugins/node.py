@@ -1,0 +1,194 @@
+"""Node/JavaScript target plugin: Vitest unit tests for JS/TS logic.
+
+Dependencies are installed once per lockfile into a cached sandbox image (/deps)
+and symlinked into each workspace. Vitest (+ jsdom) is added there with
+--no-save, so the target's package.json is untouched; generated tests run with
+a qap-owned config at tests/qap/vitest.config.mjs that mirrors jsconfig/tsconfig
+path aliases.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from urllib.parse import urlparse
+
+from qap.config import ProjectConfig
+from qap.models import TestConventions
+from qap.plugins.base import BasePlugin, RunContext
+from qap.sandbox import SandboxProfile
+
+CONFIG_PATH = "tests/qap/vitest.config.mjs"
+TOKEN_FILE = "/run/secrets/npm_token"
+
+EXAMPLE = """import { describe, it, expect } from 'vitest';
+import { formatTemperature } from '@/utils/format';
+
+describe('formatTemperature', () => {
+  it('rounds to one decimal and appends the unit', () => {
+    expect(formatTemperature(21.456, 'C')).toBe('21.5 °C');
+  });
+});
+"""
+
+
+def _strip_json_comments(text: str) -> str:
+    """Remove // and /* */ comments outside string literals (jsconfig/tsconfig allow them)."""
+    out, i, n, in_str = [], 0, len(text), False
+    while i < n:
+        c = text[i]
+        if in_str:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 1
+            elif c == '"':
+                in_str = False
+        elif c == '"':
+            in_str = True
+            out.append(c)
+        elif text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = n if end == -1 else end + 2
+            continue
+        else:
+            out.append(c)
+        i += 1
+    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))  # trailing commas
+
+
+def _load_json(p: Path) -> dict:
+    try:
+        text = p.read_text()
+    except OSError:
+        return {}
+    for candidate in (text, _strip_json_comments(text)):
+        try:
+            return json.loads(candidate)
+        except ValueError:
+            continue
+    return {}
+
+
+class NodePlugin(BasePlugin):
+    name = "node"
+    target_type = "other"
+
+    def detect(self, project: ProjectConfig) -> bool:
+        return (project.repo_path / "package.json").exists()
+
+    # ------------------------------------------------------------------ repo facts
+    def _pkg(self, project: ProjectConfig) -> dict:
+        return _load_json(project.repo_path / "package.json")
+
+    def _typescript(self, project: ProjectConfig) -> bool:
+        return (project.repo_path / "tsconfig.json").exists()
+
+    def aliases(self, project: ProjectConfig) -> dict[str, str]:
+        """jsconfig/tsconfig `paths` → {prefix: repo-relative dir}, e.g. {"@/": ""}."""
+        cfg = _load_json(project.repo_path / "tsconfig.json") or _load_json(project.repo_path / "jsconfig.json")
+        co = cfg.get("compilerOptions", {})
+        base = co.get("baseUrl", ".")
+        out: dict[str, str] = {}
+        for key, targets in (co.get("paths") or {}).items():
+            if key.endswith("/*") and targets:
+                tgt = str(Path(base) / targets[0].rstrip("*")).lstrip("./")
+                out[key[:-1]] = (tgt + "/") if tgt and not tgt.endswith("/") else tgt
+        return out
+
+    # ------------------------------------------------------------------ plugin interface
+    def conventions(self, project: ProjectConfig) -> TestConventions:
+        ext = ".test.ts" if self._typescript(project) else ".test.js"
+        aliases = self.aliases(project)
+        alias_note = ("Import aliases: " + ", ".join(f"'{k}…' → '{v or './'}…'" for k, v in aliases.items()) + ". "
+                      if aliases else "")
+        return TestConventions(
+            language="typescript" if self._typescript(project) else "javascript", framework="vitest",
+            test_dir="tests/qap", file_suffix=ext, example=EXAMPLE,
+            notes=(f"{alias_note}Use ES module imports from 'vitest'. Test pure logic (utilities, data "
+                   "transforms, reducers, hooks via plain calls); don't render whole Next.js pages. "
+                   "For DOM APIs add `// @vitest-environment jsdom` as the first line. Mock network with vi.fn(); "
+                   "never call real services."))
+
+    def support_files(self, project: ProjectConfig) -> dict[str, str]:
+        alias_js = ",\n      ".join(
+            f"{{ find: /^{re.escape(k).replace('/', chr(92) + '/')}/, replacement: root + '/{v}' }}" for k, v in self.aliases(project).items())
+        js_jsx = "" if self._typescript(project) else (
+            "  esbuild: { jsx: 'automatic', loader: 'jsx', include: /\\.[jm]?jsx?$/, exclude: [] },\n")
+        return {CONFIG_PATH: f"""// Generated by qap for its reproduction tests. Safe to keep or delete.
+import {{ defineConfig }} from 'vitest/config';
+import {{ fileURLToPath }} from 'node:url';
+
+const root = fileURLToPath(new URL('../..', import.meta.url)).replace(/\\/$/, '');
+
+export default defineConfig({{
+  root,
+  resolve: {{
+    alias: [
+      {alias_js}
+    ],
+  }},
+{js_jsx}  test: {{
+    include: ['tests/qap/**/*.test.{{js,jsx,ts,tsx,mjs}}'],
+    environment: 'node',
+    testTimeout: 20000,
+    css: false,
+  }},
+}});
+"""}
+
+    def test_command(self, project: ProjectConfig, test_path: str) -> str:
+        return f"npx vitest run --config {CONFIG_PATH} --reporter=default {test_path}"
+
+    def default_suite_command(self, project: ProjectConfig) -> str:
+        scripts = self._pkg(project).get("scripts", {})
+        if "test" in scripts and "no test specified" not in scripts["test"]:
+            return "npm test --silent"
+        return f"npx vitest run --config {CONFIG_PATH} --passWithNoTests"
+
+    def classify_failure(self, exit_code: int, output: str) -> str:
+        if exit_code == 0:
+            return "pass"
+        if re.search(r"Tests\s+\d+ failed", output) and not re.search(r"Tests\s+no tests", output):
+            return "fail"
+        return "error"
+
+    def sandbox_profile(self, project: ProjectConfig, settings) -> SandboxProfile:
+        opts = project.plugin_options("node")
+        lines = [f"{scope}:registry={url}" for scope, url in (opts.get("registries") or {}).items()]
+        hosts = sorted({urlparse(u).netloc for u in (opts.get("registries") or {}).values()})
+        token_lines = " ".join(
+            f'echo "//{h}/:_authToken=$(cat {TOKEN_FILE})" >> .npmrc;' for h in hosts)
+        extra = " ".join(opts.get("extra_dev_packages") or [])
+        prepare = (
+            "set -e; mkdir -p /deps && cd /deps && cp /src/package.json . && "
+            "(cp /src/package-lock.json . 2>/dev/null || true) && (cp /src/.npmrc . 2>/dev/null || true); "
+            + "".join(f'echo "{ln}" >> .npmrc; ' for ln in lines)
+            + (f"if [ -f {TOKEN_FILE} ]; then {token_lines} fi; " if hosts else "")
+            + "if [ -f package-lock.json ]; then npm ci --no-audit --no-fund --ignore-scripts --loglevel=error; "
+              "else npm install --no-audit --no-fund --ignore-scripts --loglevel=error; fi; "
+            + f"npm install --no-save --no-audit --no-fund --ignore-scripts --loglevel=error vitest@3 jsdom@26 {extra}; "
+            + "rm -f .npmrc; chown -R qap /deps"
+        )
+        return SandboxProfile(
+            base_image=project.sandbox.image or settings.sandbox_image,
+            prepare=prepare,
+            key_files=["package.json", "package-lock.json", ".npmrc"],
+            setup="ln -sfn /deps/node_modules /workspace/node_modules"
+                  + (f" && {project.sandbox.setup}" if project.sandbox.setup else ""),
+            env={"CI": "1", "NODE_OPTIONS": "--max-old-space-size=4096"},
+            network=project.sandbox.network,
+            secret_files={TOKEN_FILE: opts.get("token_env", "QAP_NPM_TOKEN")} if hosts else {},
+        )
+
+    def entry_points(self, ctx: RunContext):
+        """Unit-testable JS: exported functions/consts outside pages/components-only files."""
+        eps = super().entry_points(ctx)
+        g = ctx.code_graph()
+        route_files = {r.file for r in g.routes}
+        return [e for e in eps if e.file not in route_files and e.kind in ("function", "class")] or eps

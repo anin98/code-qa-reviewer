@@ -1,0 +1,13 @@
+diff --git a/app/server.py b/app/server.py
+index 813fd79..47cc2c1 100644
+--- a/app/server.py
++++ b/app/server.py
+@@ -30,7 +30,7 @@ def restock_in_days(quantity: int) -> int | None:
+ 
+ def paginate(items: list, page: int, per_page: int) -> list:
+     """Return the items on `page`. Pages are 1-based: page 1 is items[0:per_page]."""
+-    start = page * per_page
++    start = (page - 1) * per_page
+     return items[start : start + per_page]
+ 
+ 

@@ -1,0 +1,33 @@
+# Fix {{ bug.id }}: {{ bug.title }}
+
+## Context
+- Repo: {{ repo }}  · Base branch: {{ branch }}  · Severity: {{ bug.severity }}
+- Affected feature: {{ feature_name }} ({{ entry_points }})
+
+## Bug
+{{ description }}
+
+## Reproduction (must fail before the fix)
+    {{ bug.evidence.test_command }}
+Test file: `{{ bug.evidence.test_path }}` (already committed on branch `qap/{{ bug.id }}`)
+Current failure:
+{% for line in failure_lines %}
+    {{ line }}
+{% endfor %}
+
+## Approved approach (human-approved at G4)
+{{ solution.approach }}
+Files expected to change: {{ solution.files_touched|join(", ") if solution.files_touched else "(not specified)" }}
+
+## Constraints
+- Don't modify or weaken the reproduction test or any existing assertions.
+- Keep the change minimal; no unrelated refactors.
+- Follow the repo's AGENTS.md / CLAUDE.md if present.
+
+## Acceptance criteria
+- [ ] `{{ bug.evidence.test_command }}` passes
+- [ ] Full existing test suite passes: `{{ suite_command }}`
+- [ ] PR opened against `{{ branch }}` titled "fix: {{ bug.id }} {{ bug.title }}" with this spec linked
+
+## Out of scope
+{{ out_of_scope }}

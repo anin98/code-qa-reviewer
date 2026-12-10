@@ -1,0 +1,24 @@
+# Verified List of Bugs — {{ project }}
+
+Run `{{ run_id }}` · {{ bugs|length }} bug(s). Every entry has a reproduction test that fails on the current code.
+
+| ID | Severity | Status | Title | Reproduction |
+|---|---|---|---|---|
+{% for b in bugs %}
+| {{ b.id }} | {{ b.severity }} | {{ b.status }} | {{ b.title }} | `{{ b.evidence.test_command }}` |
+{% endfor %}
+
+{% for b in bugs %}
+## {{ b.id }}: {{ b.title }}
+- Source: {{ b.source }} ({{ b.origin_ids|join(", ") }})
+- Severity: {{ b.severity }} · Status: {{ b.status }}
+- Root-cause guess: {{ b.root_cause_guess }}
+- Test: `{{ b.evidence.test_path }}` — failed {{ b.evidence.flaky_check_runs }}/{{ b.evidence.flaky_check_runs }} runs
+{% if b.duplicates %}- Duplicates merged: {{ b.duplicates|join(", ") }}
+{% endif %}
+
+```
+{{ b.evidence.failure_output }}
+```
+
+{% endfor %}

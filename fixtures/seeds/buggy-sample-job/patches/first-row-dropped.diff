@@ -1,0 +1,12 @@
+diff --git a/jobs/daily_sales.py b/jobs/daily_sales.py
+index 65ffb84..abccef0 100644
+--- a/jobs/daily_sales.py
++++ b/jobs/daily_sales.py
+@@ -23,7 +23,6 @@ def previous_day(d: date) -> date:
+ 
+ 
+ def _parse_rows(reader) -> list[dict]:
+-    next(reader, None)
+     return [{"sku": r[0], "qty": int(r[1]), "price": float(r[2])} for r in reader if r]
+ 
+ 

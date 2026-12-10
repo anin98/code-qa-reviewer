@@ -1,0 +1,3 @@
+SHELL=/bin/bash
+# m h dom mon dow  command
+15 2 * * * python jobs/daily_sales.py --data-dir /data/sales --out /data/reports

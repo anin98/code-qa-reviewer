@@ -1,0 +1,12 @@
+bugs:
+  - id: f-rounding
+    file: utils/weather.js
+    function: celsiusToFahrenheit
+    summary: rounds to integer instead of one decimal
+  - id: compass-boundary
+    file: utils/weather.js
+    function: compassLabel
+    summary: sectors aren't centred (needs +11.25° offset), so 350° → NNW
+reports:
+  BR-101: {verdict: real, bug: f-rounding}
+  BR-102: {verdict: real, bug: compass-boundary}

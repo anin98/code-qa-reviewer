@@ -1,0 +1,48 @@
+{
+  "generate_test": [
+    {
+      "match": "Hypothesis H-001:",
+      "response": {
+        "filename": "counter_after_remove.spec.js",
+        "content": "import { test, expect } from '@playwright/test';\n\ntest('removing an active task decrements the counter', async ({ page }) => {\n  await page.goto('/index.html');\n  for (const title of ['Buy milk', 'Walk dog']) {\n    await page.getByLabel('New task').fill(title);\n    await page.getByRole('button', { name: 'Add' }).click();\n  }\n  await page.getByRole('button', { name: 'Remove Buy milk' }).click();\n  await expect(page.getByTestId('count')).toHaveText('1 item left');\n});\n"
+      }
+    },
+    {
+      "match": "Hypothesis H-002:",
+      "response": {
+        "filename": "empty_task_validation.spec.js",
+        "content": "import { test, expect } from '@playwright/test';\n\ntest('submitting an empty task shows a validation message and adds nothing', async ({ page }) => {\n  await page.goto('/index.html');\n  await page.getByLabel('New task').fill('   ');\n  await page.getByRole('button', { name: 'Add' }).click();\n  await expect(page.getByRole('alert')).toHaveText('Please enter a task');\n  await expect(page.getByRole('list', { name: 'Tasks' }).getByRole('listitem')).toHaveCount(0);\n});\n"
+      }
+    },
+    {
+      "match": "Hypothesis H-003:",
+      "response": {
+        "filename": "completed_filter.spec.js",
+        "content": "import { test, expect } from '@playwright/test';\n\ntest('the Completed filter shows only completed tasks', async ({ page }) => {\n  await page.goto('/index.html');\n  for (const title of ['Buy milk', 'Walk dog']) {\n    await page.getByLabel('New task').fill(title);\n    await page.getByRole('button', { name: 'Add' }).click();\n  }\n  await page.getByRole('checkbox', { name: 'Complete Buy milk' }).check();\n  await page.getByRole('button', { name: 'Completed' }).click();\n  const items = page.getByRole('list', { name: 'Tasks' }).getByRole('listitem');\n  await expect(items).toHaveCount(1);\n  await expect(items).toHaveText(['Buy milk Remove']);\n});\n"
+      }
+    },
+    {
+      "match": "Hypothesis H-004:",
+      "response": {
+        "filename": "add_task_control.spec.js",
+        "content": "import { test, expect } from '@playwright/test';\n\ntest('adding a task shows it in the list and updates the counter', async ({ page }) => {\n  await page.goto('/index.html');\n  await page.getByLabel('New task').fill('Buy milk');\n  await page.getByRole('button', { name: 'Add' }).click();\n  await expect(page.getByRole('list', { name: 'Tasks' }).getByRole('listitem')).toHaveCount(1);\n  await expect(page.getByText('Buy milk')).toBeVisible();\n  await expect(page.getByTestId('count')).toHaveText('1 item left');\n});\n"
+      }
+    },
+    {
+      "match": "Hypothesis H-005:",
+      "response": {
+        "filename": "counter_broken_locator.spec.js",
+        "content": "import { test, expect } from '@playwright/test';\n\ntest('removing an active task decrements the counter', async ({ page }) => {\n  await page.goto('/index.html');\n  for (const title of ['Buy milk', 'Walk dog']) {\n    await page.getByLabel('New task').fill(title);\n    await page.getByRole('button', { name: 'Add' }).click();\n  }\n  await page.getByRole('button', { name: 'Delete Buy milk' }).click();\n  await expect(page.getByTestId('count')).toHaveText('1 item left');\n});\n"
+      }
+    }
+  ],
+  "repair_test": [
+    {
+      "match": "h_005_",
+      "response": {
+        "filename": "counter_broken_locator.spec.js",
+        "content": "import { test, expect } from '@playwright/test';\n\ntest('removing an active task decrements the counter', async ({ page }) => {\n  await page.goto('/index.html');\n  for (const title of ['Buy milk', 'Walk dog']) {\n    await page.getByLabel('New task').fill(title);\n    await page.getByRole('button', { name: 'Add' }).click();\n  }\n  await page.getByRole('button', { name: 'Remove Buy milk' }).click();\n  await expect(page.getByTestId('count')).toHaveText('1 item left');\n});\n"
+      }
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+{
+ "reproduce": [
+  {
+   "match": "Bug report BR-001 ",
+   "response": {
+    "verdict": "reproducible",
+    "reason": "The report describes behaviour that contradicts the docstring.",
+    "title": "split_amount loses the remainder cent",
+    "expected_behaviour": "[3334, 3333, 3333] summing to 10000",
+    "actual_behaviour": "[3333, 3333, 3333] summing to 9999",
+    "test": {
+     "filename": "test_split_total.py",
+     "content": "from minishop.money import split_amount\n\n\ndef test_split_100_dollars_three_ways():\n    parts = split_amount(10000, 3)\n    assert sum(parts) == 10000\n    assert parts == [3334, 3333, 3333]\n"
+    }
+   }
+  },
+  {
+   "match": "Bug report BR-002 ",
+   "responses": [
+    {
+     "verdict": "reproducible",
+     "reason": "The report describes behaviour that contradicts the docstring.",
+     "title": "paginate page 1 skips the first page",
+     "expected_behaviour": "items 1-10",
+     "actual_behaviour": "items 11-20",
+     "test": {
+      "filename": "test_page_count.py",
+      "content": "from minishop.pagination import page_count\n\n\ndef test_page_count():\n    assert page_count(30) == 3\n"
+     }
+    },
+    {
+     "verdict": "reproducible",
+     "reason": "The report describes behaviour that contradicts the docstring.",
+     "title": "paginate page 1 skips the first page",
+     "expected_behaviour": "items 1-10",
+     "actual_behaviour": "items 11-20",
+     "test": {
+      "filename": "test_first_page.py",
+      "content": "from minishop.pagination import paginate\n\n\ndef test_first_page_starts_at_first_item():\n    assert paginate(list(range(1, 31)), 1) == list(range(1, 11))\n"
+     }
+    }
+   ]
+  },
+  {
+   "match": "Bug report BR-003 ",
+   "responses": [
+    {
+     "verdict": "reproducible",
+     "reason": "The report describes behaviour that contradicts the docstring.",
+     "title": "slugify emits double hyphens for repeated whitespace",
+     "expected_behaviour": "summer-sale",
+     "actual_behaviour": "summer--sale",
+     "test": {
+      "filename": "test_slug_spaces.py",
+      "content": "from minishop.text import slugify\n\n\ndef test_double_space_collapses():\n    assert slugify(\"Summer  Sale\") == \"summer-sale\"\n"
+     }
+    },
+    {
+     "verdict": "reproducible",
+     "reason": "The report describes behaviour that contradicts the docstring.",
+     "title": "slugify emits double hyphens for repeated whitespace",
+     "expected_behaviour": "summer-sale",
+     "actual_behaviour": "summer--sale",
+     "test": {
+      "filename": "test_slug_whitespace.py",
+      "content": "from minishop.text import slugify\n\n\ndef test_whitespace_runs_collapse():\n    assert slugify(\"Summer  Sale\") == \"summer-sale\"\n    assert slugify(\"Summer\\tSale\\n\") == \"summer-sale\"\n"
+     }
+    }
+   ]
+  },
+  {
+   "match": "Bug report BR-004 ",
+   "response": {
+    "verdict": "reproducible",
+    "reason": "The report describes behaviour that contradicts the docstring.",
+    "title": "installments don't sum to the invoice total",
+    "expected_behaviour": "sum == 1000",
+    "actual_behaviour": "sum == 999",
+    "test": {
+     "filename": "test_installments.py",
+     "content": "from minishop.money import split_amount\n\n\ndef test_installments_sum_to_invoice_total():\n    assert sum(split_amount(1000, 3)) == 1000\n"
+    }
+   }
+  },
+  {
+   "match": "Bug report BR-005 ",
+   "response": {
+    "verdict": "not_a_bug",
+    "reason": "slugify's docstring says 'Lowercasing is intentional (slugs are case-insensitive identifiers)', so lowercase output is designed behaviour.",
+    "title": "slugify lowercases titles",
+    "expected_behaviour": "Hello-World",
+    "actual_behaviour": "hello-world",
+    "test": null
+   }
+  }
+ ],
+ "triage": [
+  {
+   "match": "Candidate CR-BR-001 (",
+   "response": {
+    "is_real_bug": true,
+    "reason": "Docstring promises installments sum to the total.",
+    "duplicate_of": null,
+    "severity": "high",
+    "title": "split_amount drops the remainder",
+    "root_cause_guess": "src/minishop/money.py split_amount: returns [cents // parts] * parts, never distributing cents % parts"
+   }
+  },
+  {
+   "match": "Candidate CR-BR-002 (",
+   "response": {
+    "is_real_bug": true,
+    "reason": "Pages are documented as 1-based.",
+    "duplicate_of": null,
+    "severity": "high",
+    "title": "paginate skips the first page",
+    "root_cause_guess": "src/minishop/pagination.py paginate: start = page * per_page should be (page - 1) * per_page"
+   }
+  },
+  {
+   "match": "Candidate CR-BR-003 (",
+   "response": {
+    "is_real_bug": true,
+    "reason": "Docstring: runs of whitespace become one hyphen.",
+    "duplicate_of": null,
+    "severity": "medium",
+    "title": "slugify doesn't collapse whitespace runs",
+    "root_cause_guess": "src/minishop/text.py slugify: re.sub(r'\\s', '-') should be re.sub(r'\\s+', '-')"
+   }
+  },
+  {
+   "match": "Candidate CR-BR-004 (",
+   "response": {
+    "is_real_bug": true,
+    "reason": "Same root cause as CR-BR-001: split_amount drops cents % parts.",
+    "duplicate_of": "CR-BR-001",
+    "severity": "high",
+    "title": "installments don't add up",
+    "root_cause_guess": "src/minishop/money.py split_amount"
+   }
+  }
+ ]
+}

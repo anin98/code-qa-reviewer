@@ -1,0 +1,20 @@
+# Ground truth for fixtures/buggy-sample-web. Used by e2e tests; never shown to the pipeline.
+bugs:
+  - id: counter-after-remove
+    file: app/app.js
+    function: removeTodo
+    summary: removing an active task doesn't decrement the "items left" counter
+    spec: specs/counter-after-remove.spec.js
+    patch: patches/counter-after-remove.diff
+  - id: empty-task-validation
+    file: app/app.js
+    function: addTodo
+    summary: empty/whitespace task is added silently instead of showing "Please enter a task"
+    spec: specs/empty-task-validation.spec.js
+    patch: patches/empty-task-validation.diff
+  - id: completed-filter-inverted
+    file: app/app.js
+    function: visibleTodos
+    summary: the Completed filter shows active tasks instead of completed ones
+    spec: specs/completed-filter-inverted.spec.js
+    patch: patches/completed-filter-inverted.diff
