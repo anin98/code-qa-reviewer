@@ -49,3 +49,35 @@ def test_repo_without_routes_keeps_folder_modules(tmp_path):
     am = build(index_repo(tmp_path))
     assert not am.found
     assert module_name(am, ["src/pkg/money.py"]) == "pkg"
+
+
+def test_react_router_routes_point_at_their_screens(tmp_path):
+    """A Vite + React Router app: routes come from <Route> tags, not from a src/pages/ folder."""
+    _write(tmp_path, {
+        "package.json": '{"dependencies": {"react-router-dom": "7", "vite": "8"}}',
+        "src/main.jsx": """
+import JoinCode from './pages/JoinCode';
+import Sessions from './pages/Sessions.jsx';
+import Builder from './pages/Builder';
+import RequireHost from './RequireHost';
+const Lazy = React.lazy(() => import('./pages/Lazy'));
+createRoot(el).render(<BrowserRouter><Routes>
+  <Route path="/" element={<JoinCode />} />
+  <Route path="/host" element={<RequireHost>{(u) => <Sessions user={u} />}</RequireHost>} />
+  <Route path="/host/:id" element={<RequireHost>{(u) => <Builder user={u} />}</RequireHost>} />
+  <Route path="/lazy" element={<Lazy />} />
+  <Route path="*" element={<Navigate to="/" replace />} />
+</Routes></BrowserRouter>);
+""",
+        "src/RequireHost.jsx": "export default function RequireHost({ children }) { return children(1); }\n",
+        "src/pages/JoinCode.jsx": "export default function JoinCode() { return null; }\n",
+        "src/pages/Sessions.jsx": "export default function Sessions() { return null; }\n",
+        "src/pages/Builder.jsx": "export default function Builder() { return null; }\n",
+        "src/pages/Lazy.jsx": "export default function Lazy() { return null; }\n",
+    })
+    g = index_repo(tmp_path)
+    routes = {r.path: r.file for r in g.routes}
+    assert routes == {"/": "src/pages/JoinCode.jsx", "/host": "src/pages/Sessions.jsx",
+                      "/host/:id": "src/pages/Builder.jsx", "/lazy": "src/pages/Lazy.jsx"}, routes
+    assert set(build(g).by_segment) == {"home", "host", "lazy"}
+

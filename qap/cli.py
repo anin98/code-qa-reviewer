@@ -64,8 +64,9 @@ def _print_funnel(funnel: dict) -> None:
 
 
 @app.command()
-def init(target: Path = typer.Argument(None, help="Target repo to write a starter qap.yaml into")) -> None:
-    """Create the database schema (pipeline tables + LangGraph checkpoints)."""
+def init(target: Path = typer.Argument(None, help="Repo to set up: writes a ready-to-run qap.yaml into it"),
+         force: bool = typer.Option(False, "--force", help="Overwrite an existing qap.yaml")) -> None:
+    """Set up qap: database tables, and (with a repo path) a qap.yaml detected from the repo."""
     from qap.graph.pipeline import postgres_checkpointer
     from qap.store import Store
 
@@ -75,29 +76,35 @@ def init(target: Path = typer.Argument(None, help="Target repo to write a starte
     store.close()
     with postgres_checkpointer(settings.database_url):
         pass
-    typer.echo("Database schema ready.")
-    if target:
-        cfg = target / "qap.yaml"
-        if cfg.exists():
-            typer.echo(f"{cfg} already exists; left unchanged.")
-        else:
-            cfg.write_text(STARTER_YAML.format(project=target.resolve().name))
-            typer.echo(f"Wrote {cfg}")
+    typer.echo("✔ Database ready.")
+    if not target:
+        return
+    from qap.onboard import checklist, detect, render_yaml
 
-
-STARTER_YAML = """project: {project}
-repo_path: .
-plugins: [python]
-executor: claude_code
-forge:
-  type: github          # or: local (with remote: /path/to/bare.git)
-sandbox:
-  setup: null           # e.g. "pip install -e .[test]" (needs network: true)
-  network: false
-gates:
-  auto_approve: {{}}      # e.g. {{G4: {{risk: [low]}}}}
-notify: {{slack_webhook_env: QAP_SLACK_WEBHOOK}}
-"""
+    target = target.resolve()
+    if not (target / ".git").exists():
+        raise typer.BadParameter(f"{target} is not a git repo (qap tests the committed code)")
+    d = detect(target)
+    cfg = target / "qap.yaml"
+    if cfg.exists() and not force:
+        typer.echo(f"• {cfg} already exists; left unchanged (use --force to rewrite it).")
+    else:
+        cfg.write_text(render_yaml(d))
+        typer.echo(f"✔ Wrote {cfg}")
+    typer.echo(f"  {d.framework or ', '.join(d.plugins)} · branch {d.base_branch} · "
+               + (f"app at {d.base_url}" if d.web_app else "no web UI")
+               + (f" · login {d.login_path}" if d.login_path else "") + (f" · linter {d.linter}" if d.linter else ""))
+    for n in d.notes:
+        typer.echo(f"  ! {n}")
+    todo = [line for ok, line in checklist(d) if not ok]
+    if todo:
+        typer.echo("\nStill needed:")
+        for line in todo:
+            typer.echo(f"  ✗ {line}")
+    typer.echo("\nThen:")
+    if d.web_app:
+        typer.echo(f"  1. start the app so it answers at {d.base_url}")
+    typer.echo(f'  {"2" if d.web_app else "1"}. uv run qap run -c "{cfg}"')
 
 
 # ------------------------------------------------------------------------- import-bug

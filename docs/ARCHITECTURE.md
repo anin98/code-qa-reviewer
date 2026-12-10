@@ -49,7 +49,10 @@ set `LLM_*`, `QAP_EXECUTOR_*`, `GITHUB_TOKEN` (and `QAP_NPM_TOKEN` for private n
 | `qap/service.py` | Shared by CLI and API: sessions, start run, parse edits for every gate, resume |
 | `qap/api/` | FastAPI backend + single-file review UI (`qap serve`) |
 | `qap/codegraph/` | Tree-sitter indexer: symbols, routes (Next.js, FastAPI/Flask, Express), mentions |
-| `qap/sources.py` | Right-lane inputs: markdown files, GitHub issues |
+| `qap/sources.py` | Right-lane inputs: markdown files, GitHub issues, and the sandboxed sources below |
+| `qap/crawl.py` | Page crawler (Playwright in `qap-sandbox-web`): errors, layout, accessibility (axe-core), speed (+ Lighthouse), browser-side security |
+| `qap/lint.py` | The target's own linter as a bug source |
+| `qap/security.py` | gitleaks (git history) + Semgrep (offline rules baked into `qap-sandbox`) as a bug source |
 | `qap/mdformat.py` | One editable `## [x] ID: title` markdown format for G1/G2/G3 artifacts |
 | `qap/graph/nodes/left.py` | Stages 1–4 (features, hypotheses, testing) |
 | `qap/graph/nodes/right.py` | Stages 5–6 (reproduction, info) + G3 effects |

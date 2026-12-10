@@ -115,6 +115,7 @@ class BugReport(BaseModel):
     title: str
     body: str
     source: str  # "file:reports/x.md", "github:owner/repo#12"
+    plugin: str | None = None  # plugin to reproduce it with (e.g. "web" for browser problems); default: primary
 
 
 class GeneratedTest(BaseModel):

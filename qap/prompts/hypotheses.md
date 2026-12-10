@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 stage: 3
 ---
 You are a senior QA engineer. For the feature below, list the most likely real
@@ -14,7 +14,9 @@ risk = how risky it is to act on this hypothesis (adding a test only = low).
 Feature {{ feature.id }}: {{ feature.name }}
 {{ feature.description }}
 Entry points: {{ feature.entry_points|join(", ") }}
-
+{% if notes %}
+Also consider: {{ notes }}
+{% endif %}
 {% for path, src in sources.items() %}
 ### {{ path }}
 ```

@@ -102,6 +102,10 @@ class BasePlugin:
         image = project.sandbox.image or settings.sandbox_image
         return SandboxProfile(base_image=image, setup=project.sandbox.setup, network=project.sandbox.network)
 
+    def hypothesis_notes(self, project: ProjectConfig) -> str:
+        """Extra guidance for stage 3 (bug guesses) that suits this kind of target. Default: none."""
+        return ""
+
     def support_files(self, project: ProjectConfig) -> dict[str, str]:
         """Files generated tests need (e.g. a test-runner config); committed with the reproduction test."""
         return {}

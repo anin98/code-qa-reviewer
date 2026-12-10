@@ -13,6 +13,10 @@ RUN mkdir -p /opt/pw && cd /opt/pw && npm init -y >/dev/null \
  && npm install --no-audit --no-fund @playwright/test@1.65.2 \
  && npm cache clean --force
 
+# Page checks for the crawler and web tests (decision #54): axe-core (accessibility, contrast)
+# and Lighthouse (speed, best practices), driven through Playwright's own Chromium.
+RUN cd /opt/pw && npm install --no-audit --no-fund axe-core lighthouse && npm cache clean --force
+
 # Claude Code for the experimental Playwright Test Agents path.
 RUN npm install -g @anthropic-ai/claude-code && npm cache clean --force
 

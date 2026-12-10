@@ -55,6 +55,7 @@ class Route:
     file: str
     line: int
     handler: str = ""
+    source: str = ""  # "next" for file-system routes (only kept when the repo uses Next.js)
 
 
 @dataclass
@@ -173,7 +174,7 @@ def _next_route(rel: str) -> Route | None:
         segs = [s for s in segs if not (s.startswith("(") and s.endswith(")")) and not s.startswith("@")]
         path = "/" + "/".join(segs)
         kind = {"page": "page", "route": "api", "layout": "layout"}[p.stem]
-        return Route(path=path, kind=kind, methods=[], file=rel, line=1)
+        return Route(path=path, kind=kind, methods=[], file=rel, line=1, source="next")
     if parts and parts[0] == "pages" or (len(parts) > 1 and parts[0] == "src" and parts[1] == "pages"):
         segs = parts[parts.index("pages") + 1:]
         segs[-1] = p.stem
@@ -182,7 +183,7 @@ def _next_route(rel: str) -> Route | None:
         if segs[-1] == "index":
             segs = segs[:-1]
         kind = "api" if segs and segs[0] == "api" else "page"
-        return Route(path="/" + "/".join(segs), kind=kind, methods=[], file=rel, line=1)
+        return Route(path="/" + "/".join(segs), kind=kind, methods=[], file=rel, line=1, source="next")
     return None
 
 
@@ -273,4 +274,113 @@ def index_repo(root: str | Path, subdirs: list[str] | None = None) -> CodeGraph:
                     _index_js(g, rel, src, "tsx" if path.suffix == ".jsx" else lang)
             except Exception:  # a file the grammar chokes on must not stop indexing
                 continue
+    _client_router_routes(g)
     return g
+
+
+# ---------------------------------------------------------------------- client-side routers
+
+_RR_TAG = re.compile(r"<Route\b[^>]*?\bpath\s*=\s*\{?\s*[\"'`]([^\"'`]+)[\"'`]", re.S)
+_OBJ_PATH = re.compile(r"\bpath\s*:\s*[\"'`]([^\"'`]+)[\"'`]")
+_COMPONENT = re.compile(r"<\s*([A-Z]\w*)|\b(?:Component|component)\s*:\s*([A-Z]\w*)")
+_NOT_SCREENS = {"Navigate", "Outlet", "Suspense", "Fragment", "Route", "Routes", "Redirect", "React", "Router"}
+_IMPORT = re.compile(r"(?:import\s+([A-Z]\w*)\s+from\s*|\b([A-Z]\w*)\s*=\s*(?:React\.)?lazy\(\s*\(\)\s*=>\s*import\()"
+                     r"\s*[\"'`]([^\"'`]+)[\"'`]")
+
+
+def _package_deps(root: Path) -> dict[str, str] | None:
+    import json
+
+    pkg = root / "package.json"
+    if not pkg.is_file():
+        return None
+    try:
+        data = json.loads(pkg.read_text())
+    except ValueError:
+        return {}
+    return {**data.get("dependencies", {}), **data.get("devDependencies", {})}
+
+
+def _resolve_import(g: CodeGraph, from_file: str, spec: str) -> str | None:
+    if not spec.startswith((".", "/", "@/", "~/")):
+        return None
+    if spec.startswith(("@/", "~/")):
+        base = [Path("src") / spec[2:], Path(spec[2:])]
+    else:
+        base = [(Path(from_file).parent / spec)]
+    files = set(g.files)
+    for b in base:
+        b = Path(*[part for part in b.parts if part != "."])
+        norm = str(Path(b)).replace("\\", "/")
+        parts: list[str] = []
+        for part in norm.split("/"):
+            if part == "..":
+                if parts:
+                    parts.pop()
+            else:
+                parts.append(part)
+        stem = "/".join(parts)
+        for cand in [stem, *[stem + e for e in (".jsx", ".tsx", ".js", ".ts", ".vue", ".mjs")],
+                     *[f"{stem}/index{e}" for e in (".jsx", ".tsx", ".js", ".ts")]]:
+            if cand in files:
+                return cand
+    return None
+
+
+def _client_router_routes(g: CodeGraph) -> None:
+    """Routes declared in code by React Router (<Route path=…> or {path, element}) or Vue Router
+    ({path, component}). Each route points at the file of the screen it renders, so modules and
+    entry points follow the real screens. File-system (Next.js) routes are dropped when the repo
+    clearly uses another framework and not `next`: a `src/pages/` folder in a Vite app isn't a router."""
+    deps = _package_deps(g.root)
+    other = ("vite", "react-scripts", "react-router", "react-router-dom", "vue-router", "@angular/core", "svelte",
+             "@sveltejs/kit", "parcel", "@remix-run/react")
+    if deps and "next" not in deps and any(k in deps for k in other):
+        g.routes = [r for r in g.routes if r.source != "next"]
+    uses_rr = deps is None or any(k in (deps or {}) for k in ("react-router", "react-router-dom", "@remix-run/react"))
+    uses_vue = "vue-router" in (deps or {})
+    if not (uses_rr or uses_vue):
+        return
+    found: list[Route] = []
+    usage: dict[str, int] = {}
+    pending: list[tuple[str, int, str, list[str]]] = []
+    imports_of: dict[str, dict[str, str]] = {}
+    for rel in g.files:
+        if not rel.endswith((".js", ".jsx", ".ts", ".tsx", ".mjs", ".vue")):
+            continue
+        text = g.file_text(rel, 400_000)
+        if not (("react-router" in text and uses_rr) or ("vue-router" in text and uses_vue)
+                or "createBrowserRouter" in text or "<Route" in text and uses_rr):
+            continue
+        imports_of[rel] = {(m.group(1) or m.group(2)): m.group(3) for m in _IMPORT.finditer(text)}
+        hits = [(m.start(), m.group(1)) for m in _RR_TAG.finditer(text)] if uses_rr else []
+        hits += [(m.start(), m.group(1)) for m in _OBJ_PATH.finditer(text)]
+        hits.sort()
+        for i, (at, path) in enumerate(hits):
+            end = hits[i + 1][0] if i + 1 < len(hits) else min(len(text), at + 600)
+            stop = text.find("</Routes", at)
+            if stop != -1:
+                end = min(end, stop)
+            comps = [c for m in _COMPONENT.finditer(text[at:end]) for c in [m.group(1) or m.group(2)]
+                     if c not in _NOT_SCREENS]
+            for c in set(comps):
+                usage[c] = usage.get(c, 0) + 1
+            pending.append((rel, text[:at].count("\n") + 1, path, comps))
+    by_name: dict[str, str] = {}
+    for sym in g.symbols:
+        if sym.kind in ("component", "function", "class") and sym.name[:1].isupper():
+            by_name.setdefault(sym.name, sym.file)
+    for rel, line, path, comps in pending:
+        imports = imports_of.get(rel, {})
+        if path.strip() in ("*", "**", "/*") or path.startswith(("http:", "https:")):
+            continue
+        # The screen is the component used by the fewest routes (wrappers like RequireAuth are shared).
+        screen = min(reversed(comps), key=lambda c: usage.get(c, 0)) if comps else ""
+        file = (_resolve_import(g, rel, imports[screen]) if screen in imports else None) \
+            or by_name.get(screen) or rel
+        clean = "/" + path.strip().lstrip("/")
+        if any(r.path == clean and r.file == file for r in found):
+            continue
+        found.append(Route(path=clean.rstrip("/") or "/", kind="page", methods=[], file=file, line=line,
+                           handler=screen, source="client-router"))
+    g.routes.extend(found)

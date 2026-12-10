@@ -114,6 +114,7 @@ def hypotheses_node(state: PipelineState, runtime: Runtime[Deps]) -> dict:
         ctx = d.ctx(plugin, run_id)
         try:
             out = d.llm.structured("hypotheses", {"feature": f, "max_items": per_feature,
+                                                  "notes": getattr(plugin, "hypothesis_notes", lambda p: "")(d.project),
                                                   "sources": plugin.sources_for(ctx, f.source_refs + f.entry_points)},
                                    HypothesisList, run_id=run_id, stage="03_hypotheses",
                                    max_retries=d.project.budgets.solutions.max_llm_retries)

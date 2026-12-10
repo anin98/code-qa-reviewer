@@ -1,10 +1,10 @@
-# Handoff: qa-pipeline (`qap`), as of 2026-12-09 (second session)
+# Handoff: qa-pipeline (`qap`), as of 2026-12-10 (third session)
 
 **Start a new chat with:**
 > Read `docs/HANDOFF.md` in `/Users/rimes/Desktop/Rimes/code qa reviewer` and continue from there.
 
 Then read [USAGE.md](USAGE.md) (how people use it), [ARCHITECTURE.md](ARCHITECTURE.md) (design and code map) and
-[DECISIONS.md](DECISIONS.md) (52 numbered decisions; #45–52 are from this session). The original build spec
+[DECISIONS.md](DECISIONS.md) (60 numbered decisions; #53–60 are from the third session). The original build spec
 (`QA_PIPELINE_HANDOFF.md`) is still **not in the repo**: ask the user for it and save it at the repo root.
 
 ## 1. What this is
@@ -46,6 +46,24 @@ Tests added: `tests/test_crawl_lint.py`, `tests/test_modules.py`, plus tree chec
 - after the final docs edit, **nothing was re-run**; the user runs the tests.
 
 Semgrep was discussed but **not installed** (the user didn't approve it).
+
+## 3b. Third session (2026-12-10)
+| Area | Change | Where |
+|---|---|---|
+| Crawler checks | One browser pass per page now also checks **layout** (desktop + mobile: overflow, overlap, broken images, cut-off text), **a11y** (axe-core, serious/critical), **perf** (Performance API + Lighthouse on 5 pages, logged in), **browser security** (secrets/admin JWTs in shipped JS, pages open without login, mixed content; headers/cookies only off-localhost) | `qap/crawl.py` |
+| Security source | `type: security`: gitleaks on git history (`--redact`) + Semgrep with rules baked into the image (offline) | `qap/security.py`, `docker/sandbox.Dockerfile` |
+| Routing | `BugReport.plugin`: crawler reports are reproduced with `web` (Playwright) when enabled | `qap/models.py`, `qap/graph/nodes/right.py` |
+| localhost | Chromium `--host-resolver-rules=MAP localhost <docker host>` instead of URL rewrite (tested on this Mac) | `qap/crawl.py`, `qap/plugins/web.py` |
+| web plugin | Tests an app the user runs; `web.login` (globalSetup + storageState); `test_data_prefix` (`qap-test-`); journey guidance for stage 3 | `qap/plugins/web.py`, `qap/prompts/hypotheses.md` |
+| Prompt bug | The system part of prompts was sent unrendered (raw `{% if %}`); now rendered | `qap/llm.py` |
+| Routes | React/Vue Router routes from code, pointing at screen files; fake Next routes dropped in Vite apps | `qap/codegraph/__init__.py` |
+| Onboarding | `qap init <repo>` detects everything and writes a working `qap.yaml` + a checklist | `qap/onboard.py`, `qap/cli.py` |
+
+Images were **rebuilt** (gitleaks 8.21.2, Semgrep 1.189 + rules, axe-core 4.14, Lighthouse 13.8).
+New tests: `tests/test_checks.py`, `tests/test_onboard.py`, one more in `tests/test_modules.py`. **None run yet**: the user runs them.
+User decisions: click-through tests on Rimes-quiz use the **live Supabase** (data named `qap-test-…`); no LLM vision; no dependency audit.
+Rimes-quiz (`/Users/rimes/Desktop/Rimes-quiz`, React 19 + Vite, port 3000, Supabase) has `qap.yaml` with `[node, web]`, crawl + security; it needs `RIMES_QUIZ_TEST_USER` / `RIMES_QUIZ_TEST_PASSWORD` in `.env`.
+Not built: visual screenshot comparison against a baseline; `qap stop`.
 
 ## 4. Environment (this Mac)
 - Repo: `/Users/rimes/Desktop/Rimes/code qa reviewer`. The path has spaces, so quote it. `git init` is done, but there are **no commits**.

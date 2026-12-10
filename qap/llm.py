@@ -51,6 +51,12 @@ class Prompt:
         env = jinja2.Environment(undefined=jinja2.StrictUndefined, keep_trailing_newline=True)
         return env.from_string(self.user_template).render(**variables)
 
+    def render_system(self, variables: dict[str, Any]) -> str:
+        """The system part may use the same variables (e.g. an optional item limit)."""
+        if "{{" not in self.system and "{%" not in self.system:
+            return self.system
+        return jinja2.Environment(undefined=jinja2.Undefined).from_string(self.system).render(**variables)
+
 
 @dataclass
 class Completion:
@@ -98,7 +104,7 @@ class StructuredLLM:
         prompt = Prompt.load(prompt_name)
         schema_json = json.dumps(schema.model_json_schema(), indent=2)
         system = (
-            f"{prompt.system}\n\nRespond with a single JSON object that validates against this JSON Schema. "
+            f"{prompt.render_system(variables)}\n\nRespond with a single JSON object that validates against this JSON Schema. "
             f"No prose outside the JSON.\n\n{schema_json}"
         )
         messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt.render(variables)}]

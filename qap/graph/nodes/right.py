@@ -64,11 +64,14 @@ def reports_node(state: PipelineState, runtime: Runtime[Deps]) -> dict:
             outcomes[r.id] = ReportOutcome(report=r)
         todo = [r.id for r in fresh]
     notes = state.get("g3_notes", {})
-    plugin = d.plugin
-    ctx = d.ctx(plugin, run_id)
     budget = d.project.budgets.reproduce
+    names = {p.name for p in d.plugins}
+    ctxs: dict[str, object] = {}
     for rid in todo:
         o = outcomes[rid]
+        # A report can name the plugin that suits it (crawler findings → web/Playwright); else the primary one.
+        plugin = d.plugin_named(o.report.plugin) if o.report.plugin in names else d.plugin
+        ctx = ctxs.setdefault(plugin.name, d.ctx(plugin, run_id))
         o.reviewer_notes = notes.get(rid, o.reviewer_notes)
         try:
             res = plugin.reproduce(ctx, o.report, notes=o.reviewer_notes, max_iterations=budget.max_attempts)

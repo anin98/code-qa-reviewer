@@ -10,8 +10,9 @@ proven bugs and fix PRs out of it. You don't need to know how `qap` is built. Fo
 
 - **Left lane (find new bugs):** it lists your app's features, guesses where bugs might be,
   writes tests for those guesses and runs them.
-- **Right lane (confirm reported bugs):** it takes bug reports (GitHub issues or markdown
-  files) and writes a test that reproduces each one.
+- **Right lane (confirm reported bugs):** it takes bug reports (GitHub issues, markdown
+  files, its own page crawler, your linter, security scanners) and writes a test that
+  reproduces each one.
 
 A bug is kept only if a test **fails on your current code, every time** (it runs the test
 several times to rule out flakiness). Kept bugs go to a list called the **VLOB** (validated
@@ -90,13 +91,22 @@ the org uses SSO, authorise it for the org.
 
 ## 5. Onboard a new codebase
 
-### Step 1: write a `qap.yaml` in the target repo
+### Step 1: let `qap init` write the config
 
 ```bash
-uv run qap init "/path/to/your-repo"        # writes a starter /path/to/your-repo/qap.yaml
+uv run qap init "/path/to/your-repo"
 ```
 
-Then edit it. A typical first config:
+It looks at the repo and writes `/path/to/your-repo/qap.yaml`, ready to run. It detects:
+
+- the language and plugins (Node, Python, plus `web` for a browser app);
+- the dev server URL, the login page, your linter and any private npm scopes;
+- the base branch and the GitHub repo.
+
+It then lists what's still missing on this machine, such as a test-account login in `.env`.
+It never overwrites an existing `qap.yaml` unless you add `--force`.
+
+You normally don't need to edit anything. If you want to, this is what a config looks like:
 
 ```yaml
 project: your-repo                # a short name; used in branch names and the database
@@ -241,10 +251,19 @@ uv run qap run -c qap.yaml
 These add **bug reports** to the right lane. Each report then gets a reproduction test and is
 checked like any other: only reports whose test fails every time become bugs.
 
-**Page crawler: runtime errors in a web app.** Start your app yourself (local or staging, never
-production). `qap` opens every page in a real browser (Playwright, in Docker) and reports console
-errors, uncaught exceptions, failed requests, server errors (5xx) and error pages (4xx/5xx).
-It only loads pages: nothing is clicked or submitted.
+**Page crawler: errors, layout, accessibility, speed and security in a web app.** Start your
+app yourself (local or staging, never production). `qap` opens every page in a real browser
+(Playwright, in Docker) and checks:
+
+| Check | What it reports |
+|---|---|
+| `errors` | console errors, uncaught exceptions, failed requests, server errors (5xx), error pages (4xx) |
+| `layout` | at desktop **and** mobile size: page wider than the screen, overlapping buttons/links, broken images, cut-off text |
+| `a11y` | serious/critical accessibility problems (axe-core), including low colour contrast and unlabeled buttons |
+| `perf` | slow load, slow largest paint (LCP), layout shift (CLS), too much JavaScript, huge images, too many requests, plus Lighthouse audits on the first pages |
+| `security` | secrets or admin tokens in the JavaScript sent to the browser, pages that open without login, mixed content; missing security headers and weak cookie flags (only for non-localhost URLs) |
+
+It only loads pages: nothing is clicked or submitted (except the login form).
 
 ```yaml
 bug_sources:
@@ -255,11 +274,45 @@ bug_sources:
     login: {path: /login}             # optional; needs QAP_CRAWL_USER / QAP_CRAWL_PASSWORD in .env
     exclude: [admin]                  # extra words to skip (logout, delete, ... are always skipped)
     ignore: ["ResizeObserver loop"]   # error messages to ignore
-    limit: 30
+    # checks: {perf: false}           # all five checks are on by default
+    # perf: {lcp_ms: 4000, load_ms: 6000, lighthouse_pages: 5}
+    # security: {protected: [/admin]} # default: found by itself (pages that send you to login)
+    limit: 40
 ```
 
 Use a **test account** for the login. The crawler finds the username and password fields itself;
 if it can't, set `login.user_selector`, `password_selector` and `submit_selector` (CSS selectors).
+Speed numbers from a dev server (`npm run dev`) are slower than production; for real speed
+checks, point `base_url` at a production build (`npm run build && npm run preview`).
+
+**Security scan: committed secrets and risky code.** gitleaks looks through the whole git
+history for API keys and passwords (values are redacted), and Semgrep scans the code for
+injection, XSS, unsafe eval and similar. Both run offline in Docker; your code doesn't leave
+the machine.
+
+```yaml
+bug_sources:
+  - type: security
+    # tools: [gitleaks, semgrep]
+    # severities: [ERROR, CRITICAL, HIGH]
+    limit: 20
+```
+
+**Click-through tests (user journeys).** Add the `web` plugin and the left lane also writes
+Playwright tests that click through several pages ("create a quiz → start it → join as a
+participant"). Crawler findings are then reproduced with Playwright too.
+
+```yaml
+plugins: [node, web]
+web:
+  base_url: http://localhost:3000     # the app you started; or start_command: to start it in Docker
+  login: {path: /login}               # tests start logged in (same .env variables as the crawler)
+  test_data_prefix: qap-test-         # anything a test creates is named qap-test-…
+```
+
+These tests use the app's real backend, so they **create real data**. Everything they create
+starts with `qap-test-`, so you can find and delete it. Point the app at a test database if
+you have one.
 
 **Lint: the project's own linter.** `qap` runs the linter the repo already uses (ESLint for
 JS/TS, or ruff or flake8 for Python), with the repo's own config, inside Docker. Only errors
